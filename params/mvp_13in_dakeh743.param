@@ -1,7 +1,8 @@
 # ArduCopter parameters for the MVP airframe
-#   13" quad, 13x9x3 props, UAngel/E-Power 4115 650 kV, 6S 9000 mAh, ~3.0 kg all-up
+#   13" quad, 13x9x3 props, UAngel/E-Power 4115 650 kV, 6S 8000 mAh, ~3.0 kg all-up
 #   DAKEFPV H743 / H743 Pro, BLHeli_S 4-in-1 flashed with Bluejay (bidirectional DShot)
-#   HGLRC M100-PRO GPS + compass, ExpressLRS on SERIAL5, Raspberry Pi 5 tracker on SERIAL2
+#   HGLRC M100-PRO GPS + compass on SERIAL1, ExpressLRS on SERIAL5, MicoAir 2.4 GHz telemetry radio
+#   (Mission Planner) on SERIAL2, Raspberry Pi 5 tracker on SERIAL6
 #
 # Load ORDER (docs/ARDUPILOT_SETUP_13IN.md):
 #   1. Mandatory setup first (frame, accel, compass, radio, ESC/motor test).
@@ -18,7 +19,10 @@ FRAME_CLASS,1           # quad
 FRAME_TYPE,1            # X, ArduPilot motor order. VERIFY with Motor Test: if the stack is wired in
                         # Betaflight order use FRAME_TYPE 12 (BetaFlightX) instead of re-soldering
 MOT_PWM_TYPE,6          # DShot600 (Bluejay)
-SERVO_BLH_BDMASK,15     # bidirectional DShot on motors 1-4 -> real RPM for the notch filter
+SERVO_BLH_BDMASK,15     # bidirectional DShot on motors 1-4 -> real RPM for the notch filter. The RPM
+                        # comes back over each motor's SIGNAL wire: no ESC telemetry wire is needed
+                        # (Bluejay has no serial telemetry). Needs Bluejay + a reboot; esc1..4_rpm
+                        # read 0 until armed and spinning
 SERVO_BLH_POLES,14      # 12N14P motors: 14 magnet poles
 MOT_SPIN_ARM,0.08       # VERIFY on the bench: lowest value where all 4 spin reliably when armed
 MOT_SPIN_MIN,0.12       # VERIFY: MOT_SPIN_ARM + ~0.03
@@ -29,7 +33,7 @@ MOT_BAT_VOLT_MIN,19.8   # 6S empty under load (3.30 V/cell); Li-ion pack: 18.0
 MOT_BAT_CURR_MAX,180    # A total. ESC: 60 A per motor; motors draw up to 67 A each at full throttle
                         # (13x9x3, 6S). ArduPilot limits TOTAL current only: 180 A = 45 A average per
                         # motor, 15 A margin for uneven load. Hover is ~16 A total. Lower it if the
-                        # battery's C rating x 9 Ah is below ~200 A.
+                        # battery's C rating x 8 Ah is below ~200 A (25C).
 MOT_BAT_CURR_TC,5       # s, time constant of that limit
 
 # ---------------- notch filter on motor RPM (needs Bluejay + SERVO_BLH_BDMASK) ----------------
@@ -46,12 +50,12 @@ INS_LOG_BAT_OPT,4       # log both before and after the filters
 
 # ---------------- battery (ESC current sensor via the FC) ----------------
 BATT_MONITOR,4          # analog voltage + current (board default)
-BATT_CAPACITY,9000
+BATT_CAPACITY,8000      # mAh, 6S LiPo
 BATT_AMP_PERVLT,83.3    # board default; VERIFY: compare used mAh with the charger's "mAh put back"
 BATT_LOW_VOLT,21.0      # 3.50 V/cell under load (LiPo). Li-ion pack: 19.2
 BATT_CRT_VOLT,20.4      # 3.40 V/cell (LiPo). Li-ion pack: 18.6
-BATT_LOW_MAH,2700       # 30 % left -> low
-BATT_CRT_MAH,1800       # 20 % left -> critical
+BATT_LOW_MAH,2400       # 30 % of 8000 mAh left -> low
+BATT_CRT_MAH,1600       # 20 % of 8000 mAh left -> critical
 BATT_LOW_TIMER,10
 BATT_FS_LOW_ACT,2       # low -> RTL
 BATT_FS_CRT_ACT,1       # critical -> land
@@ -77,14 +81,24 @@ FS_THR_ENABLE,1         # radio lost -> RTL (land if no GPS)
 FS_OPTIONS,0            # also in Guided: losing the radio ends tracking
 FS_GCS_ENABLE,0         # no ground station is required for the MVP
 
-# ---------------- companion computer: Raspberry Pi 5 on SERIAL2 (UART2) ----------------
+# ---------------- companion computer: Raspberry Pi 5 on SERIAL6 (UART6: R6/T6) ----------------
+SERIAL6_PROTOCOL,2      # MAVLink2. Pi GPIO14 (TX) -> R6, GPIO15 (RX) -> T6, GND -> GND
+SERIAL6_BAUD,921        # 921600 (Pi /dev/ttyAMA0)
+SR6_POSITION,20         # GLOBAL_POSITION_INT at 20 Hz (tracker: altitude, speed, leash)
+SR6_EXTRA1,30           # ATTITUDE at 30 Hz (tilt correction)
+SR6_EXT_STAT,2          # SYS_STATUS (battery) and GPS_RAW_INT (satellites)
+SR6_RC_CHAN,10          # RC_CHANNELS (lock / release / filter switches)
+
+# ---------------- ground station: MicoAir 2.4 GHz telemetry radio on SERIAL2 (UART2: R2/T2) ----------------
+# Mission Planner on the field laptop: map, battery, mode, and the tracker's status messages.
 SERIAL2_PROTOCOL,2      # MAVLink2
-SERIAL2_BAUD,921        # 921600 (Pi /dev/ttyAMA0)
-SR2_POSITION,20         # GLOBAL_POSITION_INT at 20 Hz (tracker: altitude, speed, leash)
-SR2_EXTRA1,30           # ATTITUDE at 30 Hz (tilt correction)
-SR2_EXT_STAT,2          # SYS_STATUS (battery) and GPS_RAW_INT (satellites)
-SR2_RC_CHAN,10          # RC_CHANNELS (lock / release / filter switches)
-# optional MicoAir telemetry radio to a ground station: SERIAL6_PROTOCOL,2 SERIAL6_BAUD,57
+SERIAL2_BAUD,57         # 57600. VERIFY: must equal the serial baud set in the MicoAir radio's configurator
+SR2_POSITION,3          # modest rates for a radio link; Mission Planner may request its own on connect
+SR2_EXTRA1,4
+SR2_EXTRA2,4
+SR2_EXTRA3,2
+SR2_EXT_STAT,2
+SR2_RC_CHAN,2
 
 # ---------------- GPS + compass (HGLRC M100-PRO) ----------------
 # GPS on SERIAL1, type auto by default (GPS_TYPE, renamed GPS1_TYPE in 4.6): nothing to set

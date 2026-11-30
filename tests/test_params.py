@@ -9,7 +9,9 @@ import pytest
 
 FILES = {'h743': 'mvp_13in_dakeh743.param', 'f405': 'mvp_13in_dakef405.param'}
 # per board: (ELRS serial port, companion-computer serial port)
-PORTS = {'h743': (5, 2), 'f405': (2, 3)}
+PORTS = {'h743': (5, 6), 'f405': (2, 3)}
+# per board: serial port of the ground-station telemetry radio (MicoAir), if fitted
+GCS_PORT = {'h743': 2, 'f405': None}
 
 
 def load_params(name):
@@ -78,9 +80,14 @@ def test_companion_link_matches_tracker_expectations(board):
     assert P[f'SERIAL{link}_BAUD'] * 1000 >= CFG['fc']['baud'] * 0.99      # 921 -> 921600
     assert P[f'SR{link}_POSITION'] >= 10 and P[f'SR{link}_EXTRA1'] >= 20 and P[f'SR{link}_RC_CHAN'] >= 5
     assert P[f'SERIAL{rc}_PROTOCOL'] == 23                                  # ELRS / CRSF
+    allowed = {f'SERIAL{link}_PROTOCOL'}
+    if GCS_PORT[board] is not None:
+        allowed.add(f'SERIAL{GCS_PORT[board]}_PROTOCOL')
     other_mavlink = [k for k, v in P.items() if re.fullmatch(r'SERIAL\d_PROTOCOL', k) and v == 2
-                     and k != f'SERIAL{link}_PROTOCOL']
+                     and k not in allowed]
     assert not other_mavlink, other_mavlink
+    ports = [p for p in (rc, link, GCS_PORT[board]) if p is not None]
+    assert len(set(ports)) == len(ports), ports                              # no UART used twice
 
 
 @pytest.mark.parametrize('board', sorted(FILES))
@@ -96,6 +103,19 @@ def test_battery_thresholds_ordered(board):
     P = ALL[board]
     assert P['MOT_BAT_VOLT_MIN'] < P['BATT_CRT_VOLT'] < P['BATT_LOW_VOLT'] < P['MOT_BAT_VOLT_MAX']
     assert P['BATT_CRT_MAH'] < P['BATT_LOW_MAH'] < P['BATT_CAPACITY']
+
+
+@pytest.mark.parametrize('board', sorted(FILES))
+def test_battery_is_the_8000mah_pack(board):
+    P = ALL[board]
+    assert P['BATT_CAPACITY'] == 8000
+    assert P['BATT_LOW_MAH'] == 0.30 * 8000 and P['BATT_CRT_MAH'] == 0.20 * 8000   # RTL at 30 %, land at 20 %
+
+
+def test_h743_ground_station_radio():
+    P = ALL['h743']
+    assert P['SERIAL2_PROTOCOL'] == 2 and P['SERIAL2_BAUD'] == 57       # MicoAir, not the Pi's 921600
+    assert P['SR6_POSITION'] > P['SR2_POSITION']                        # the tracker gets the fast stream
 
 
 def test_f405_differs_only_where_the_board_does():
