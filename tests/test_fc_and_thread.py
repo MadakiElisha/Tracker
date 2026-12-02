@@ -196,6 +196,7 @@ class FakeFC:
     def idle(self): self.calls.append("idle")
     def rtl(self): self.calls.append("rtl")
     def land(self): self.calls.append("land")
+    def send_status(self, text, severity=6): self.calls.append(("status", text))
     def arm_and_takeoff(self, alt):
         self.calls.append(f"takeoff{alt:g}")
         return self.takeoff_ok

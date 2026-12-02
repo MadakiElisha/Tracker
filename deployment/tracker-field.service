@@ -1,0 +1,22 @@
+# Installed by scripts/field_autostart.sh install (it fills in @USER@ and @REPO@).
+[Unit]
+Description=Drone tracker (field auto-start)
+After=network.target
+# Off switch: without field.env the service does not start at all.
+ConditionPathExists=@REPO@/field.env
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@REPO@
+ExecStart=/bin/bash @REPO@/scripts/run_field.sh
+# SIGINT = the same clean stop as Ctrl+C (closes the video file, RTL if quitting while airborne)
+KillSignal=SIGINT
+TimeoutStopSec=15
+# Crashed or lost the FC link at start-up: start again after 3 s, forever.
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

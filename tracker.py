@@ -51,6 +51,7 @@ from safety          import (SafetySupervisor, HOVER, RELEASE_CONTROL, RTL, limi
                             ground_distance_m, leash_limit_vx, adopt_airborne)
 from run_logger      import RunLogger
 from demo_control    import CommandChannel, VideoRecorder, pick_target
+from status_announcer import StatusAnnouncer
 
 WINDOW = "Drone Tracker v2.1"
 
@@ -448,17 +449,11 @@ def draw_hud(frame: np.ndarray,
 # ============================================================
 # MAIN
 # ============================================================
-def main():
-    # -- config (path first, so every other default can come from it) ----
-    pre = argparse.ArgumentParser(add_help=False)
-    pre.add_argument('--config', default='config.yaml')
-    known, _ = pre.parse_known_args()
-    cfg = load_config(known.config)
-
-    setup_logging(cfg.get('logging', {}))
-    log = get_logger("tracker")
-    log.info("Drone Tracker v2.1 starting (config: %s).", known.config)
-
+def build_parser(cfg: dict, pre=None) -> argparse.ArgumentParser:
+    """Command-line options; defaults come from the loaded config (tests use it too)."""
+    if pre is None:
+        pre = argparse.ArgumentParser(add_help=False)
+        pre.add_argument('--config', default='config.yaml')
     parser = argparse.ArgumentParser(description='Drone Tracker v2.1', parents=[pre])
     parser.add_argument('--fc',      default=cfg['fc'].get('type', 'ardupilot'))
     parser.add_argument('--connect', default=cfg['fc'].get('connection', '127.0.0.1:14550'))
@@ -486,6 +481,28 @@ def main():
                              'Off unless given.')
     parser.add_argument('--record', default=None, metavar='PATH',
                         help='Write the annotated video to this file. Off unless given.')
+    parser.add_argument('--record-segment-s', type=float, default=0.0, metavar='S',
+                        help='Split --record into S-second files (field: survives the battery being '
+                             'unplugged). 0 = one file (default).')
+    parser.add_argument('--status-text', action='store_true',
+                        default=bool(cfg['fc'].get('status_text', False)),
+                        help='Send short lock/lost status messages to the FC (STATUSTEXT), which forwards '
+                             'them to Mission Planner / MAVProxy. Default fc.status_text (off).')
+    return parser
+
+
+def main():
+    # -- config (path first, so every other default can come from it) ----
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument('--config', default='config.yaml')
+    known, _ = pre.parse_known_args()
+    cfg = load_config(known.config)
+
+    setup_logging(cfg.get('logging', {}))
+    log = get_logger("tracker")
+    log.info("Drone Tracker v2.1 starting (config: %s).", known.config)
+
+    parser = build_parser(cfg, pre)
     args = parser.parse_args()
     if args.camera:
         try:
@@ -624,11 +641,16 @@ def main():
     if run_log.path:
         log.info("Run log: %s", run_log.path)
     cmd_ch = CommandChannel(args.cmd_file) if args.cmd_file else None
-    recorder = VideoRecorder(args.record, 20.0, (fw, fh)) if args.record else None
+    recorder = VideoRecorder(args.record, 20.0, (fw, fh), segment_s=args.record_segment_s) \
+        if args.record else None
     if recorder is not None and not recorder.ok:
         log.warning("Cannot write video '%s'; recording is off.", args.record)
         recorder = None
     seg_label, pending_lock, pending_lock_t = "", None, 0.0
+    announcer = None
+    if args.status_text and fc is not None:
+        announcer = StatusAnnouncer(lambda text, sev: fc.send_status(text, sev))
+        log.info("Status messages to the FC: on (STATUSTEXT 'TRK ...').")
 
     # -- video ------------------------------------------------------------
     src = int(args.source) if str(args.source).isdigit() else args.source
@@ -710,6 +732,8 @@ def main():
                                 safety_reason=sd.reason if sd else "",
                                 errors=state.errors.total())
                     last_stale_row = now
+                if announcer is not None:
+                    announcer.update(state.locked_id, False, video_ok=False)
                 if not args.no_display and (cv2.waitKey(1) & 0xFF) in (ord('q'), ord('Q')):
                     state.flag_quit.set()
                 time.sleep(0.02)
@@ -895,6 +919,12 @@ def main():
                 reid.reset()
                 lost_t0 = None
 
+            if announcer is not None:
+                if frame_n == 60:
+                    announcer.ready(fps, backend)
+                announcer.update(state.locked_id, locked_box is not None,
+                                 target_classes.get(locked_cls, '') if locked_cls is not None else '')
+
             # ---- draw ------------------------------------------------------
             frame, drawn_box = draw_tracks(frame, tracks, state.locked_id,
                                            class_colors, target_classes,
@@ -992,6 +1022,11 @@ def main():
         if recorder is not None:
             recorder.close()
         if fc is not None:
+            if announcer is not None:
+                try:
+                    fc.send_status("TRK STOPPED", 4)
+                except Exception:
+                    pass
             fc.disconnect()
         log.info("Stopped. Tracker errors: %d %s",
                  state.errors.total(), state.errors.summary())

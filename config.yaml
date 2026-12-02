@@ -145,6 +145,7 @@ fc:
   watchdog_timeout: 0.5        # seconds before zero-velocity hover triggered
   telemetry_rate_hz: 10        # requested telemetry stream rate
   rc_cal_frames: 10            # frames to calibrate RC baseline before edge detection
+  status_text: false           # send 'TRK LOCKED/LOST/...' STATUSTEXT to the FC (field: --status-text)
 
 # --- RC Channel Mapping ---
 rc:
