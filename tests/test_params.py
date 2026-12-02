@@ -132,3 +132,13 @@ def test_current_limit_protects_the_60a_esc(board):
     P = ALL[board]
     assert P['MOT_BAT_CURR_MAX'] / 4 <= 60 * 0.8          # average per motor leaves >= 20 % margin
     assert P['MOT_BAT_CURR_MAX'] >= 4 * 16                # far above hover (~4 A per motor) and following
+
+
+@pytest.mark.parametrize('board', sorted(FILES))
+def test_values_measured_in_the_first_h743_flights(board):
+    """2 Dec logs: spin values that flew, hover at ArduPilot's floor, motors at 48-59 Hz, DShot300."""
+    P = ALL[board]
+    assert P['MOT_SPIN_ARM'] == 0.06 and P['MOT_SPIN_MIN'] == 0.10 and P['MOT_THST_HOVER'] == 0.125
+    assert P['INS_HNTCH_FREQ'] < 48 and P['MOT_PWM_TYPE'] == 5
+    assert P['RC11_OPTION'] == 17 and 11 not in (CFG['rc']['lock_channel'], CFG['rc']['release_channel'],
+                                                  CFG['rc']['filter_channel'])
