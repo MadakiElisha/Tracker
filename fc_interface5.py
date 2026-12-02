@@ -150,6 +150,9 @@ class FCBackend(ABC):
     @abstractmethod
     def land(self) -> bool: ...
 
+    def send_status(self, text: str, severity: int = 6):
+        """Short text for the pilot / ground station. Backends without it ignore the call."""
+
     # -- lifecycle ----------------------------------------------------------
     def connect(self) -> bool:
         if not self._connect_impl():
@@ -325,6 +328,12 @@ class ArduPilotBackend(FCBackend):
     def _set_mode(self, mode_id: int):
         with self._tx_lock:
             self.master.set_mode(mode_id)
+
+    def send_status(self, text: str, severity: int = 6):
+        """STATUSTEXT to the FC, which forwards it to its other links (Mission Planner, MAVProxy)."""
+        data = text.encode('ascii', 'replace')[:50]
+        with self._tx_lock:
+            self.master.mav.statustext_send(int(severity), data)
 
     def _wait_for(self, predicate, timeout_s: float) -> bool:
         end = time.monotonic() + timeout_s
@@ -516,6 +525,7 @@ class FCInterface:
     def idle(self):                            self.backend.idle()
     def rtl(self) -> bool:                     return self.backend.rtl()
     def land(self) -> bool:                    return self.backend.land()
+    def send_status(self, text, severity=6):   self.backend.send_status(text, severity)
     def abort_takeoff(self):                   self.backend.abort_takeoff.set()
     def disconnect(self):                      self.backend.disconnect()
 

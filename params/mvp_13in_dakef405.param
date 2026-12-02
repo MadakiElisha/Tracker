@@ -19,33 +19,35 @@
 FRAME_CLASS,1           # quad
 FRAME_TYPE,1            # X, ArduPilot motor order. VERIFY with Motor Test: if the stack is wired in
                         # Betaflight order use FRAME_TYPE 12 (BetaFlightX) instead of re-soldering
-MOT_PWM_TYPE,6          # DShot600 (Bluejay)
+MOT_PWM_TYPE,5          # DShot300: what the first H743 flights used, with RPM telemetry working (Bluejay)
 SERVO_BLH_BDMASK,15     # bidirectional DShot on motors 1-4 -> real RPM for the notch filter. The RPM
                         # comes back over each motor's SIGNAL wire: no ESC telemetry wire is needed
                         # (Bluejay has no serial telemetry). Needs Bluejay + a reboot; esc1..4_rpm
                         # read 0 until armed and spinning
 SERVO_BLH_POLES,14      # 12N14P motors: 14 magnet poles
-MOT_SPIN_ARM,0.08       # VERIFY on the bench: lowest value where all 4 spin reliably when armed
-MOT_SPIN_MIN,0.12       # VERIFY: MOT_SPIN_ARM + ~0.03
-MOT_THST_HOVER,0.28     # ESTIMATE: 750 g per motor needed vs 2191 g at 50 % throttle -> ~28 %
+MOT_SPIN_ARM,0.06       # flown on the H743 (2 Dec logs): all 4 spin evenly when armed
+MOT_SPIN_MIN,0.10       # flown: MOT_SPIN_ARM + 0.04
+MOT_THST_HOVER,0.125    # measured: hover needs ~0.07 (lots of spare thrust); 0.125 is ArduPilot's minimum
 MOT_HOVER_LEARN,2       # learn and save the real hover throttle in flight
 MOT_BAT_VOLT_MAX,25.2   # 6S full (4.20 V/cell)
 MOT_BAT_VOLT_MIN,19.8   # 6S empty under load (3.30 V/cell); Li-ion pack: 18.0
 MOT_BAT_CURR_MAX,180    # A total. ESC: 60 A per motor; motors draw up to 67 A each at full throttle
                         # (13x9x3, 6S). ArduPilot limits TOTAL current only: 180 A = 45 A average per
                         # motor, 15 A margin for uneven load. Hover is ~16 A total. Lower it if the
-                        # battery's C rating x 8 Ah is below ~200 A (25C).
+                        # battery's C rating x 8 Ah is below ~200 A. Pack is 25C: 8 x 25 = 200 A, OK.
 MOT_BAT_CURR_TC,5       # s, time constant of that limit
 
 # ---------------- notch filter on motor RPM (needs Bluejay + SERVO_BLH_BDMASK) ----------------
 INS_HNTCH_ENABLE,1
 INS_HNTCH_MODE,3        # ESC telemetry (bidirectional DShot RPM)
 INS_HNTCH_REF,1
-INS_HNTCH_FREQ,40       # Hz lower bound; hover is ~55-70 Hz (ESTIMATE); confirm with the FFT log
-INS_HNTCH_BW,20
+INS_HNTCH_FREQ,80       # Hz lower bound. FLOWN SETTING (2 Dec, stable). Motors hover at 48-59 Hz, so the
+                        # notch is not on them yet; 40 Hz (with BW 40) made the drone oscillate. Set it
+                        # from the batch-sampled FFT log (INS_LOG_BAT_MASK 1 below), not by guessing
+INS_HNTCH_BW,40         # flown
 INS_HNTCH_ATT,40
 INS_HNTCH_HMNCS,3       # 1st and 2nd harmonics
-INS_HNTCH_OPTS,0        # one notch on the average motor RPM (per-motor notches are heavy for an F4)
+INS_HNTCH_OPTS,0        # flown: one notch on the average motor RPM
 INS_LOG_BAT_MASK,1      # batch-sample the gyro for the first hovers (FFT check), set 0 afterwards
 INS_LOG_BAT_OPT,4       # log both before and after the filters
 
@@ -65,7 +67,7 @@ BATT_FS_CRT_ACT,1       # critical -> land
 SERIAL2_PROTOCOL,23     # RCIN (CRSF/ELRS): receiver TX -> R2, RX -> T2
 RSSI_TYPE,3             # link quality from the receiver
 RC_OPTIONS,0
-# channels: 1-4 sticks (AETR), 5 arm, 6 flight modes, 7 lock, 8 release, 9 class filter, 10 RTL
+# channels: 1-4 sticks (AETR), 5 arm, 6 flight modes, 7 lock, 8 release, 9 class filter, 10 RTL, 11 AutoTune
 RC5_OPTION,153          # arm / disarm (ELRS AUX1 is the always-sent 2-position channel)
 FLTMODE_CH,6
 FLTMODE1,2              # switch up    -> AltHold (pilot, no GPS needed)
@@ -78,6 +80,7 @@ RC7_OPTION,0            # read by the tracker (rc.lock_channel); ArduPilot must 
 RC8_OPTION,0            # tracker (rc.release_channel)
 RC9_OPTION,0            # tracker (rc.filter_channel, 3-position)
 RC10_OPTION,4           # RTL switch
+RC11_OPTION,17          # AutoTune switch (CH11, 2-position): high in AltHold = tune; land + disarm with it high = save
 FS_THR_ENABLE,1         # radio lost -> RTL (land if no GPS)
 FS_OPTIONS,0            # also in Guided: losing the radio ends tracking
 FS_GCS_ENABLE,0         # no ground station is required for the MVP

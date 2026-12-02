@@ -74,19 +74,53 @@ def pick_target(tracks, wanted: str, target_classes: dict, class_groups: dict):
 
 
 class VideoRecorder:
-    """Annotated-frame video. Browsers need H.264; the demo launcher converts afterwards if ffmpeg exists."""
+    """Annotated-frame video. Browsers need H.264; the demo launcher converts afterwards if ffmpeg exists.
 
-    def __init__(self, path: str, fps: float, size: Tuple[int, int]):
+    segment_s > 0 (field use) splits the recording into files of that length: name_000.mp4,
+    name_001.mp4, ... An .mp4 is only readable once closed, and in the field the battery is
+    unplugged rather than the tracker stopped, so without segments the whole flight is lost; with
+    them only the last segment is. segment_s = 0 (default) writes one file, exactly as before.
+    """
+
+    def __init__(self, path: str, fps: float, size: Tuple[int, int], segment_s: float = 0.0,
+                 clock=None):
         import cv2
+        import time as _time
         self.path = path
         self._cv2 = cv2
+        self._clock = clock or _time.monotonic
+        self.fps, self.size = float(fps), size
+        self.segment_s = max(0.0, float(segment_s or 0.0))
+        self.segment = 0
+        self.paths = []
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        self._w = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"), float(fps), size)
-        self.ok = self._w.isOpened()
-        self.size = size
+        self._w = None
+        self._open()
+        self.ok = self._w is not None and self._w.isOpened()
+
+    def _segment_path(self) -> str:
+        if self.segment_s <= 0:
+            return self.path
+        base, ext = os.path.splitext(self.path)
+        return f"{base}_{self.segment:03d}{ext or '.mp4'}"
+
+    def _open(self):
+        p = self._segment_path()
+        self._w = self._cv2.VideoWriter(p, self._cv2.VideoWriter_fourcc(*"mp4v"), self.fps, self.size)
+        self._t0 = None                   # the clock starts at the first frame, not while the model loads
+        self.paths.append(p)
 
     def write(self, frame):
         if self.ok:
+            if self._t0 is None:
+                self._t0 = self._clock()
+            if self.segment_s > 0 and self._clock() - self._t0 >= self.segment_s:
+                self._w.release()
+                self.segment += 1
+                self._open()
+                self.ok = self._w.isOpened()
+                if not self.ok:
+                    return
             h, w = frame.shape[:2]
             if (w, h) != self.size:
                 frame = self._cv2.resize(frame, self.size)
