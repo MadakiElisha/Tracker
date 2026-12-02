@@ -19,7 +19,7 @@
 FRAME_CLASS,1           # quad
 FRAME_TYPE,1            # X, ArduPilot motor order. VERIFY with Motor Test: if the stack is wired in
                         # Betaflight order use FRAME_TYPE 12 (BetaFlightX) instead of re-soldering
-MOT_PWM_TYPE,6          # DShot600 (Bluejay)
+MOT_PWM_TYPE,5          # DShot300: what the first H743 flights used, with RPM telemetry working (Bluejay)
 SERVO_BLH_BDMASK,15     # bidirectional DShot on motors 1-4 -> real RPM for the notch filter. The RPM
                         # comes back over each motor's SIGNAL wire: no ESC telemetry wire is needed
                         # (Bluejay has no serial telemetry). Needs Bluejay + a reboot; esc1..4_rpm
