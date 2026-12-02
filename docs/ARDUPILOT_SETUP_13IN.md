@@ -32,7 +32,7 @@ UARTs in the table: they are not the same pads on the two boards.
 | 11 | **AutoTune** in AltHold (`AUTOTUNE_AXES 7`, aggressiveness default), in calm wind, one axis at a time if the battery is short; save by landing and disarming in AutoTune. | Crisp in Loiter; no wobble on fast stops |
 | 12 | **Battery calibration.** After a flight, compare mAh used (log) with the charger's mAh put back; correct `BATT_AMP_PERVLT`. Then `MOT_BAT_CURR_MAX` can be set from the ESC's real rating. | Within 5 % |
 
-Only after step 12 does the tracker command the drone: first watch-only (hover, tracker in `--no-fly`
+Next: **`docs/PI_ONBOARD.md`** (Pi on board, step by step). Only after step 12 does the tracker command the drone: first watch-only (hover, tracker in `--no-fly`
 with the camera, check detections and lock), then GUIDED with a walking person.
 
 ## How control passes between pilot and tracker

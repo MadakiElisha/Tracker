@@ -139,7 +139,7 @@ def test_values_measured_in_the_first_h743_flights(board):
     """2 Dec logs: spin values that flew, hover at ArduPilot's floor, the notch that flew, DShot300."""
     P = ALL[board]
     assert P['MOT_SPIN_ARM'] == 0.06 and P['MOT_SPIN_MIN'] == 0.10 and P['MOT_THST_HOVER'] == 0.125
-    assert (P['INS_HNTCH_FREQ'], P['INS_HNTCH_BW'], P['INS_HNTCH_OPTS']) == (80, 40, 0)   # 40/40 oscillated
+    assert (P['INS_HNTCH_FREQ'], P['INS_HNTCH_BW'], P['INS_HNTCH_OPTS']) == (40, 20, 0)   # flight 4; 40/40 oscillated
     assert P['INS_LOG_BAT_MASK'] == 1 and P['MOT_PWM_TYPE'] == 5         # FFT data to set it properly
     assert P['RC11_OPTION'] == 17 and 11 not in (CFG['rc']['lock_channel'], CFG['rc']['release_channel'],
                                                   CFG['rc']['filter_channel'])
