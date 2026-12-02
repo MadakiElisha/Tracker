@@ -13,7 +13,7 @@ FC's CAM1; nothing goes on CAM2 yet (tracker video in the goggles is a later ste
 
 | Item | Connects to |
 |---|---|
-| IMX519 tracking camera | Pi camera port (`csi:0`) |
+| IMX519 tracking camera | Pi **CAM/DISP 1** port: the default port for `dtoverlay=imx519` on the Pi 5; `csi:0` means "the first camera found", not the port |
 | Pi pin 8 (GPIO14, TX) | FC **R6** |
 | Pi pin 10 (GPIO15, RX) | FC **T6** |
 | Pi pin 6 (GND) | FC GND |
