@@ -41,11 +41,13 @@ MOT_BAT_CURR_TC,5       # s, time constant of that limit
 INS_HNTCH_ENABLE,1
 INS_HNTCH_MODE,3        # ESC telemetry (bidirectional DShot RPM)
 INS_HNTCH_REF,1
-INS_HNTCH_FREQ,40       # Hz lower bound; measured hover 48-59 Hz (ESC RPM / 60). Was 80 on the FC: missed it
-INS_HNTCH_BW,20
+INS_HNTCH_FREQ,80       # Hz lower bound. FLOWN SETTING (2 Dec, stable). Motors hover at 48-59 Hz, so the
+                        # notch is not on them yet; 40 Hz (with BW 40) made the drone oscillate. Set it
+                        # from the batch-sampled FFT log (INS_LOG_BAT_MASK 1 below), not by guessing
+INS_HNTCH_BW,40         # flown
 INS_HNTCH_ATT,40
 INS_HNTCH_HMNCS,3       # 1st and 2nd harmonics
-INS_HNTCH_OPTS,0        # one notch on the average motor RPM (per-motor notches are heavy for an F4)
+INS_HNTCH_OPTS,0        # flown: one notch on the average motor RPM
 INS_LOG_BAT_MASK,1      # batch-sample the gyro for the first hovers (FFT check), set 0 afterwards
 INS_LOG_BAT_OPT,4       # log both before and after the filters
 
