@@ -52,12 +52,16 @@ class GCSServer:
             <html>
             <head>
                 <title>Drone Tracker GCS</title>
+                <meta name="viewport" content="width=device-width, initial-scale=1">
                 <style>
                     body {{ background:#111; margin:0; text-align:center;
                             font-family: monospace; color:#0f0; }}
                     #wrap {{ position:relative; display:inline-block; }}
-                    img {{ width:{self.frame_w}px; height:{self.frame_h}px;
-                           cursor:crosshair; }}
+                    /* Fill the window (laptop or phone) at the frame's aspect ratio. The click
+                       handler below scales taps by the displayed size, so any size works. */
+                    img {{ display:block; cursor:crosshair;
+                           width:min(100vw, calc((100vh - 40px) * {self.frame_w} / {self.frame_h}));
+                           aspect-ratio:{self.frame_w} / {self.frame_h}; height:auto; }}
                     #status {{ padding:8px; font-size:14px; }}
                 </style>
             </head>

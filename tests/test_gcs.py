@@ -51,3 +51,12 @@ def test_page_sends_token_header():
 def test_quality_and_fps_cap_configurable():
     g, _ = client(jpeg_quality=33, fps_cap=10)
     assert g.jpeg_quality == 33 and g.frame_period == pytest.approx(0.1)
+
+
+def test_page_fills_window_and_taps_scale_to_frame_pixels():
+    """The view scales with the window; taps are converted back to frame pixels by the displayed size."""
+    g = GCSServer(frame_w=640, frame_h=480)
+    html = g.app.test_client().get('/').get_data(as_text=True)
+    assert 'width:min(100vw' in html and 'aspect-ratio:640 / 480' in html
+    assert 'name="viewport"' in html
+    assert '(640 / rect.width)' in html and '(480 / rect.height)' in html
