@@ -86,21 +86,24 @@ FS_GCS_ENABLE,0         # no ground station is required for the MVP
 # ---------------- companion computer: Raspberry Pi 5 on SERIAL6 (UART6: R6/T6) ----------------
 SERIAL6_PROTOCOL,2      # MAVLink2. Pi GPIO14 (TX) -> R6, GPIO15 (RX) -> T6, GND -> GND
 SERIAL6_BAUD,921        # 921600 (Pi /dev/ttyAMA0)
-SR6_POSITION,20         # GLOBAL_POSITION_INT at 20 Hz (tracker: altitude, speed, leash)
-SR6_EXTRA1,30           # ATTITUDE at 30 Hz (tilt correction)
-SR6_EXT_STAT,2          # SYS_STATUS (battery) and GPS_RAW_INT (satellites)
-SR6_RC_CHAN,10          # RC_CHANNELS (lock / release / filter switches)
+# Stream rates are per MAVLink PORT IN ORDER, not per serial number (ArduPilot 4.7+: MAVn_, was SRn_):
+# MAV1 = SERIAL0 (USB), MAV2 = SERIAL2 (MicoAir), MAV3 = SERIAL6 (Pi). MAV3_ appears after the reboot
+# that enables SERIAL6: load this file, reboot, load it again. The tracker also requests these itself.
+MAV3_POSITION,20        # GLOBAL_POSITION_INT at 20 Hz (tracker: altitude, speed, leash)
+MAV3_EXTRA1,30          # ATTITUDE at 30 Hz (tilt correction)
+MAV3_EXT_STAT,2         # SYS_STATUS (battery) and GPS_RAW_INT (satellites)
+MAV3_RC_CHAN,10         # RC_CHANNELS (lock / release / filter switches)
 
 # ---------------- ground station: MicoAir 2.4 GHz telemetry radio on SERIAL2 (UART2: R2/T2) ----------------
 # Mission Planner on the field laptop: map, battery, mode, and the tracker's status messages.
 SERIAL2_PROTOCOL,2      # MAVLink2
 SERIAL2_BAUD,57         # 57600. VERIFY: must equal the serial baud set in the MicoAir radio's configurator
-SR2_POSITION,3          # modest rates for a radio link; Mission Planner may request its own on connect
-SR2_EXTRA1,4
-SR2_EXTRA2,4
-SR2_EXTRA3,2
-SR2_EXT_STAT,2
-SR2_RC_CHAN,2
+MAV2_POSITION,3         # (MAV2 = 2nd MAVLink port = SERIAL2) modest rates for a radio link;
+MAV2_EXTRA1,4           # Mission Planner may request its own on connect
+MAV2_EXTRA2,4
+MAV2_EXTRA3,2
+MAV2_EXT_STAT,2
+MAV2_RC_CHAN,2
 
 # ---------------- GPS + compass (HGLRC M100-PRO) ----------------
 # GPS on SERIAL1, type auto by default (GPS_TYPE, renamed GPS1_TYPE in 4.6): nothing to set

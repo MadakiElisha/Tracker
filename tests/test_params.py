@@ -28,6 +28,20 @@ def load_params(name):
 
 
 ALL = {b: load_params(b) for b in FILES}
+
+
+def mav_instance(P, serial):
+    """ArduPilot numbers MAVLink stream-rate sets (MAVn_) by MAVLink PORT ORDER, not serial number:
+    MAV1 = SERIAL0 (USB), then each serial port set to MAVLink in turn."""
+    mav_ports = [0] + sorted(int(k[6]) for k, v in P.items()
+                             if re.fullmatch(r'SERIAL[1-9]_PROTOCOL', k) and v in (1, 2))
+    return mav_ports.index(serial) + 1
+
+
+@pytest.mark.parametrize('board', sorted(FILES))
+def test_no_pre_4_7_stream_rate_names(board):
+    """SRn_ was renamed MAVn_ in ArduPilot 4.7; the FC (4.8-dev) ignores SRn_ lines."""
+    assert not [k for k in ALL[board] if re.match(r'SR\d_', k)]
 CFG = yaml.safe_load(open(os.path.join(ROOT, 'config.yaml')))
 
 
@@ -78,7 +92,8 @@ def test_companion_link_matches_tracker_expectations(board):
     rc, link = PORTS[board]
     assert P[f'SERIAL{link}_PROTOCOL'] == 2
     assert P[f'SERIAL{link}_BAUD'] * 1000 >= CFG['fc']['baud'] * 0.99      # 921 -> 921600
-    assert P[f'SR{link}_POSITION'] >= 10 and P[f'SR{link}_EXTRA1'] >= 20 and P[f'SR{link}_RC_CHAN'] >= 5
+    m = mav_instance(P, link)
+    assert P[f'MAV{m}_POSITION'] >= 10 and P[f'MAV{m}_EXTRA1'] >= 20 and P[f'MAV{m}_RC_CHAN'] >= 5
     assert P[f'SERIAL{rc}_PROTOCOL'] == 23                                  # ELRS / CRSF
     allowed = {f'SERIAL{link}_PROTOCOL'}
     if GCS_PORT[board] is not None:
@@ -115,13 +130,14 @@ def test_battery_is_the_8000mah_pack(board):
 def test_h743_ground_station_radio():
     P = ALL['h743']
     assert P['SERIAL2_PROTOCOL'] == 2 and P['SERIAL2_BAUD'] == 57       # MicoAir, not the Pi's 921600
-    assert P['SR6_POSITION'] > P['SR2_POSITION']                        # the tracker gets the fast stream
+    assert mav_instance(P, 6) == 3 and mav_instance(P, 2) == 2
+    assert P['MAV3_POSITION'] > P['MAV2_POSITION']                      # the tracker gets the fast stream
 
 
 def test_f405_differs_only_where_the_board_does():
     """Same safety/flight settings on both boards; only ports and the notch mode may differ."""
     a, b = ALL['h743'], ALL['f405']
-    allowed = {'INS_HNTCH_OPTS'} | {k for k in set(a) | set(b) if re.match(r'(SERIAL|SR)\d', k)}
+    allowed = {'INS_HNTCH_OPTS'} | {k for k in set(a) | set(b) if re.match(r'(SERIAL|SR|MAV)\d', k)}
     diff = sorted(k for k in set(a) | set(b) if k not in allowed and a.get(k) != b.get(k))
     assert not diff, diff
 

@@ -308,6 +308,9 @@ class ArduPilotBackend(FCBackend):
                            30, int(1e6 / max(1, self.fc_cfg.get('attitude_rate_hz', 20))))   # ATTITUDE
         self._send_command(mavutil.mavlink.MAV_CMD_SET_MESSAGE_INTERVAL,
                            33, int(1e6 / max(1, self.fc_cfg.get('position_rate_hz', 20))))   # GLOBAL_POSITION_INT
+        # Battery and satellites too, so the tracker never depends on the FC's stream-rate parameters
+        self._send_command(mavutil.mavlink.MAV_CMD_SET_MESSAGE_INTERVAL, 1, int(1e6 / 2))      # SYS_STATUS
+        self._send_command(mavutil.mavlink.MAV_CMD_SET_MESSAGE_INTERVAL, 24, int(1e6 / 2))     # GPS_RAW_INT
         ack = self.master.recv_match(type='COMMAND_ACK', blocking=True, timeout=3.0)
         if ack is None:
             log.warning("No COMMAND_ACK for RC_CHANNELS interval request; RC stream may be inactive.")

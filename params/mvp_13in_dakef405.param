@@ -89,10 +89,12 @@ FS_GCS_ENABLE,0         # no ground station is required for the MVP
 # signal wires (bidirectional DShot). DMA matters at 921600 on an F4.
 SERIAL3_PROTOCOL,2      # MAVLink2: Pi TX -> R3, Pi RX -> T3, GND
 SERIAL3_BAUD,921        # 921600 (Pi /dev/ttyAMA0; config.yaml fc.baud)
-SR3_POSITION,20         # GLOBAL_POSITION_INT at 20 Hz (tracker: altitude, speed, leash)
-SR3_EXTRA1,30           # ATTITUDE at 30 Hz (tilt correction)
-SR3_EXT_STAT,2          # SYS_STATUS (battery) and GPS_RAW_INT (satellites)
-SR3_RC_CHAN,10          # RC_CHANNELS (lock / release / filter switches)
+# Stream rates are per MAVLink PORT IN ORDER (ArduPilot 4.7+: MAVn_, was SRn_): MAV1 = SERIAL0 (USB),
+# MAV2 = SERIAL3 (Pi), IF no other serial port is set to MAVLink (VERIFY in the parameter list).
+MAV2_POSITION,20        # GLOBAL_POSITION_INT at 20 Hz (tracker: altitude, speed, leash)
+MAV2_EXTRA1,30          # ATTITUDE at 30 Hz (tilt correction)
+MAV2_EXT_STAT,2         # SYS_STATUS (battery) and GPS_RAW_INT (satellites)
+MAV2_RC_CHAN,10         # RC_CHANNELS (lock / release / filter switches)
 # optional MicoAir telemetry radio to a ground station: SERIAL6_PROTOCOL,2 SERIAL6_BAUD,57 (UART6, no DMA: keep 57600)
 
 # ---------------- GPS + compass (HGLRC M100-PRO) ----------------
