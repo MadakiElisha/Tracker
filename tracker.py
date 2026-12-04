@@ -129,12 +129,16 @@ def fc_thread_fn(fc, state: TrackerState, cfg: dict, no_fly: bool,
                     else:
                         state.is_airborne = False
 
-            if no_fly or fc is None:
+            if fc is None:
                 time.sleep(0.05)
                 continue
 
             telem = fc.get_telemetry()
-            state.telem.update(telem)
+            state.telem.update(telem)          # watch-only too: HUD, run log and GCS show the real FC
+
+            if no_fly:                         # ... but never command anything
+                time.sleep(0.05)
+                continue
 
             if warn_v > 0 and 0 < telem.get('battery', 0.0) < warn_v:
                 if not battery_warned:
