@@ -55,6 +55,10 @@ class RCDecoder:
     Turns raw RC channel PWM values into lock/release edge events and a
     3-position class filter.
 
+      * lock_channel == release_channel (the default): ONE 2-position switch.
+        Flip up = lock the largest target, flip down = release.
+      * different channels: a rising edge on each (two momentary buttons).
+
       * the first `cal_frames` frames only record switch state, so a switch
         that is already HIGH at start-up (SITL CH8 defaults to 1800) can't fire
       * PWM outside 800..2200 (0 / 65535 = no RC) is ignored, not treated as LOW
@@ -82,14 +86,19 @@ class RCDecoder:
         with self._lock:
             self._frames += 1
             calibrating = self._frames <= self.cal_frames
-            for ch in (self.ch_lock, self.ch_release):
+            one_switch = self.ch_lock == self.ch_release
+            for ch in ((self.ch_lock,) if one_switch else (self.ch_lock, self.ch_release)):
                 v = self._valid(channels.get(ch))
                 if v is None:
                     continue
                 is_hi = v > self.hi
-                if is_hi and not self._prev_hi.get(ch, False) and not calibrating:
-                    if ch == self.ch_lock: self._lock_evt = True
-                    else:                  self._rel_evt  = True
+                was_hi = self._prev_hi.get(ch, False)
+                if not calibrating:
+                    if is_hi and not was_hi:             # flipped up
+                        if ch == self.ch_lock: self._lock_evt = True
+                        else:                  self._rel_evt  = True
+                    elif one_switch and was_hi and not is_hi:   # one switch: flipped down = release
+                        self._rel_evt = True
                 self._prev_hi[ch] = is_hi
             v = self._valid(channels.get(self.ch_filter))
             if v is not None:

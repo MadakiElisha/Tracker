@@ -22,7 +22,7 @@ UARTs in the table: they are not the same pads on the two boards.
 | 1 | **Firmware.** The 13" flies ArduCopter **4.8.0-dev (5b556d3f)**, the build its tune and tests are on: don't change firmware between tuning and field tests, and re-check this list after any update. Target from the table above (`DAKEFPVH743` for the 13"). First flash by DFU (hold the boot button while plugging USB, flash `*_with_bl.hex`); later updates via Mission Planner. | Mission Planner connects; HUD moves with the board |
 | 2 | **ESC firmware.** Flash Bluejay (esc-configurator.com, through the FC's passthrough) if the ESC still runs BLHeli_S. Bluejay is what makes bidirectional DShot (RPM) work. | All 4 ESCs show Bluejay |
 | 3 | **Mandatory setup:** frame Quad X, accelerometer calibration (6 positions), compass calibration (GPS mast fitted, away from battery and ESC leads), radio calibration. | No PreArm "compass" or "accel" messages |
-| 4 | **Radio (Jumper T15, ELRS 4.0).** Receiver on the UART in the table (H743: R5/T5). Map switches: CH5 arm (2-pos), CH6 flight mode (3-pos), CH7 lock (momentary or 2-pos), CH8 release, CH9 class filter (3-pos), CH10 RTL. In the ELRS Lua keep Switch Mode at the default (Hybrid): CH5 is then the 2-position arm channel and CH6-CH12 carry 3/6-position switches. | Radio calibration page: every switch moves its channel 1000 / 1500 / 2000 |
+| 4 | **Radio (Jumper T15, ELRS 4.0).** Receiver on the UART in the table (H743: R5/T5). Map switches: CH5 arm (2-pos), CH6 flight mode (3-pos), CH7 lock/release (2-pos: up = lock, down = release), CH8 spare (leave unassigned), CH9 class filter (3-pos), CH10 RTL, CH11 AutoTune (2-pos). In the ELRS Lua keep Switch Mode at the default (Hybrid): CH5 is then the 2-position arm channel and CH6-CH12 carry 3/6-position switches. | Radio calibration page: every switch moves its channel 1000 / 1500 / 2000 |
 | 5 | **Motor order and direction.** Motor Test (props OFF), 5 %. ArduPilot X order: 1 front-right CCW, 2 rear-left CCW, 3 front-left CW, 4 rear-right CW. If the stack follows Betaflight order, set `FRAME_TYPE 12` rather than re-soldering. Reverse direction in Bluejay if needed. | Each test letter spins the right motor the right way |
 | 6 | **Initial tune parameters.** Mission Planner > Setup > Mandatory Hardware > *Initial Tune Parameters*: 13 in props, 6 cells, 4.2 / 3.3 V. Write them. (Gyro filter, rate filters, accel limits and thrust expo for this prop size.) | Parameters written |
 | 7 | **Load the MVP file.** Config > Full Parameter List > *Load from file* the board's file from the table > Write > reboot. | Compare shows the values; reboot clean |
@@ -39,7 +39,7 @@ with the camera, check detections and lock), then GUIDED with a walking person.
 
 1. Arm (CH5), take off in **Loiter** (CH6 middle), climb to 6 m.
 2. Flip CH6 to **Guided**: the tracker now holds position (no target) and commands nothing else.
-3. Lock with **CH7**; the drone follows. **CH8** releases (drone holds).
+3. Flip **CH7 up** to lock; the drone follows. Flip **CH7 down** to release (drone holds).
 4. **Any** other mode on CH6 (Loiter/AltHold) takes control back immediately. **CH10** = RTL.
 5. Radio lost → RTL. Battery low → RTL; critical → land. Fence (200 m / 40 m) → RTL.
    The tracker's own leash stops it flying more than 150 m from where the flight began.

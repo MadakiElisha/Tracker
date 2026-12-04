@@ -39,7 +39,7 @@ Mount the Pi **left of centre** if possible (the right motors carry ~37 % more t
 | 6 | **Models present:** `ls ~/Tracker` | `visdrone_yolo11n_hailo_model/` and the COCO `*_hailo_model/` folder |
 | 7 | **Camera view:** `python3 scripts/hailo_selftest.py --source csi:0 --camera imx519_78 --save view.jpg`, copy `view.jpg` to the PC and look | upright, sharp, no prop in the frame. Upside down: flip the camera or set `rotate: 180` in the `imx519_78` preset |
 | 8 | **GCS password:** in `config.yaml` under `gcs:` set `token: "<something>"` | tracker no longer warns "GCS has no token" |
-| 9 | **Link test with the FC** (FC powered, Mission Planner on the MicoAir): `python3 tracker.py --source csi:0 --camera imx519_78 --connect /dev/ttyAMA0 --no-fly --no-display --status-text`. Stand in view, flip CH7, then CH8. Ctrl+C to stop. | terminal: `Connected: system=1 component=1`; Mission Planner Messages: `TRK READY`, `TRK LOCKED #.. pedestrian`, `TRK RELEASED`, `TRK STOPPED` |
+| 9 | **Link test with the FC** (FC powered, Mission Planner on the MicoAir): `python3 tracker.py --source csi:0 --camera imx519_78 --connect /dev/ttyAMA0 --no-fly --no-display --status-text`. Stand in view, flip CH7 up (lock), then down (release). Ctrl+C to stop. | terminal: `Connected: system=1 component=1`; Mission Planner Messages: `TRK READY`, `TRK LOCKED #.. pedestrian`, `TRK RELEASED`, `TRK STOPPED` |
 | 10 | **Auto-start:** `bash scripts/field_autostart.sh install`, `nano field.env` (keep `NO_FLY=1`, `CAMERA=imx519_78`, choose `MODEL`), `bash scripts/field_autostart.sh start`, `bash scripts/field_autostart.sh status` | `active (running)`; `TRK READY` in Mission Planner |
 | 11 | **Real boot test:** unplug the battery, plug it back in, touch nothing | `TRK READY` in Mission Planner within ~1 min |
 | 12 | **Hotspot (last; the Pi stops joining your normal Wi-Fi while it is on):** `sudo raspi-config` > Localisation > WLAN Country > NG; `bash scripts/field_autostart.sh hotspot-on <password>` | phone/laptop joins `TrackerPi`; `http://10.43.0.1:8080` shows the live view with boxes |
@@ -53,7 +53,7 @@ For bench / HITL work by hand: `bash scripts/field_autostart.sh stop` first.
 |---|---|---|
 | F1 | **Hover check, Pi powered.** Loiter at 5 m, 3 min, gentle stick inputs. | FC `.bin` log, `vcgencmd get_throttled` after landing, measured camera angle. Claude checks: compass change motors-on vs off still < ~30 %, thrust balance, vibration, Pi power |
 | F2 | **AutoTune** (weight is now final). Calm wind, full battery, 10-15 m, Loiter, CH11 high; land and disarm with CH11 still high to save. Short battery: `AUTOTUNE_AXES 3` then `4`. | FC log of the tune and of a normal flight after it |
-| F3 | **Watch-only tracker hover** (`NO_FLY=1`). Loiter at 6 m; subject walks 10 / 15 / 20 m in front; lock with CH7; release with CH8. Repeat with the other model (edit `MODEL` in `field.env`, `restart`). | `TRK` messages in Mission Planner; send `logs/runs/*.csv`, `logs/field/` videos and the FC log |
+| F3 | **Watch-only tracker hover** (`NO_FLY=1`). Loiter at 6 m; subject walks 10 / 15 / 20 m in front; CH7 up to lock, down to release. Repeat with the other model (edit `MODEL` in `field.env`, `restart`). | `TRK` messages in Mission Planner; send `logs/runs/*.csv`, `logs/field/` videos and the FC log |
 
 Only after F3 (and the current sensor fixed) does the tracker fly the drone: `NO_FLY=0`, Guided,
 walking subject (Test Cards stage 5).
