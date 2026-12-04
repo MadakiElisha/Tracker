@@ -216,3 +216,9 @@ def test_service_and_example_env():
     assert ex["CAMERA"] in cfg["camera"]["sensors"] and ex["PROFILE"] in cfg["profiles"]
     assert ex["NO_FLY"] == "1"                                # first field runs are watch-only
     assert "*.env" in open(os.path.join(ROOT, ".gitignore")).read()   # field.env stays local
+
+
+def test_hotspot_default_channel_is_the_one_that_works_on_the_pi():
+    """Channel 36 would not start on the Pi 5 (4 Dec, Nigeria); 149 did."""
+    s = open(os.path.join(ROOT, "scripts", "field_autostart.sh")).read()
+    assert 'CH="${3:-149}"' in s and "802-11-wireless.band a" in s
