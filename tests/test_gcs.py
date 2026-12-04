@@ -60,3 +60,21 @@ def test_page_fills_window_and_taps_scale_to_frame_pixels():
     assert 'width:min(100vw' in html and 'aspect-ratio:640 / 480' in html
     assert 'name="viewport"' in html
     assert '(640 / rect.width)' in html and '(480 / rect.height)' in html
+
+
+def test_frame_jpg_serves_the_newest_frame_once_encoded():
+    """Pull viewer: /frame.jpg returns the latest frame (503 before the first); the page uses it."""
+    import numpy as np
+    g = GCSServer(frame_w=64, frame_h=48)
+    c = g.app.test_client()
+    assert c.get('/frame.jpg').status_code == 503
+    g.update_frame(np.zeros((48, 64, 3), np.uint8))
+    r = c.get('/frame.jpg')
+    assert r.status_code == 200 and r.mimetype == 'image/jpeg' and r.data[:2] == b'\xff\xd8'
+    assert 'no-store' in r.headers['Cache-Control']
+    first = g._jpeg
+    assert c.get('/frame.jpg').data == first and g._jpeg is first       # same frame: not re-encoded
+    g.update_frame(np.full((48, 64, 3), 255, np.uint8))
+    assert c.get('/frame.jpg').data != first                             # new frame: new picture
+    page = c.get('/').get_data(as_text=True)
+    assert "/frame.jpg?t=" in page and 'img.onload' in page

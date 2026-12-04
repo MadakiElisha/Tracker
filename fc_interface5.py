@@ -342,10 +342,23 @@ class ArduPilotBackend(FCBackend):
             self.master.set_mode(mode_id)
 
     def send_status(self, text: str, severity: int = 6):
-        """STATUSTEXT to the FC, which forwards it to its other links (Mission Planner, MAVProxy)."""
+        """STATUSTEXT to the FC, which forwards it to its other links (Mission Planner, MAVProxy).
+
+        Sent as a component of the drone itself (FC's system id, onboard-computer component 191):
+        Mission Planner files text under the vehicle that sent it, and drops or hides text from
+        system 255 (its own GCS id, pymavlink's default). Only this message uses that identity;
+        everything else the tracker sends is unchanged.
+        """
         data = text.encode('ascii', 'replace')[:50]
+        mav = self.master.mav
         with self._tx_lock:
-            self.master.mav.statustext_send(int(severity), data)
+            saved = (mav.srcSystem, mav.srcComponent)
+            try:
+                mav.srcSystem = int(getattr(self, 'target_system', None) or saved[0])
+                mav.srcComponent = int(self.fc_cfg.get('status_component', 191))
+                mav.statustext_send(int(severity), data)
+            finally:
+                mav.srcSystem, mav.srcComponent = saved
 
     def _wait_for(self, predicate, timeout_s: float) -> bool:
         end = time.monotonic() + timeout_s

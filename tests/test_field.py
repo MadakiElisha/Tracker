@@ -112,9 +112,16 @@ def test_ardupilot_send_status_uses_statustext():
     import fc_interface5 as fci
     b = fci.ArduPilotBackend.__new__(fci.ArduPilotBackend)
     b.master, b._tx_lock = mock.Mock(), threading.Lock()
+    b.fc_cfg, b.target_system = {}, 1
+    b.master.mav.srcSystem, b.master.mav.srcComponent = 255, 0
+    seen = []
+    b.master.mav.statustext_send.side_effect = lambda *a: seen.append(
+        (b.master.mav.srcSystem, b.master.mav.srcComponent))
     b.send_status("TRK LOCKED #7 pedestrian " + "y" * 60, 5)
     sev, data = b.master.mav.statustext_send.call_args[0]
     assert sev == 5 and isinstance(data, bytes) and len(data) == 50
+    assert seen == [(1, 191)]                                  # sent as the drone's onboard computer
+    assert (b.master.mav.srcSystem, b.master.mav.srcComponent) == (255, 0)   # everything else unchanged
     assert callable(getattr(fci.FCInterface, 'send_status', None))
 
 
