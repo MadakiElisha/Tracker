@@ -64,7 +64,7 @@ BATT_FS_CRT_ACT,1       # critical -> land
 # ---------------- radio: ExpressLRS on SERIAL5 ----------------
 SERIAL5_PROTOCOL,23     # RCIN (CRSF/ELRS)
 RSSI_TYPE,3             # link quality from the receiver
-RC_OPTIONS,0
+RC_OPTIONS,32           # bit 5: CRSF passthrough telemetry (as set on the FC; Yaapu on the T15)
 # channels: 1-4 sticks (AETR), 5 arm, 6 flight modes, 7 lock, 8 release, 9 class filter, 10 RTL, 11 AutoTune
 RC5_OPTION,153          # arm / disarm (ELRS AUX1 is the always-sent 2-position channel)
 FLTMODE_CH,6
@@ -113,13 +113,15 @@ COMPASS_AUTODEC,1       # the board has no compass of its own; the M100-PRO's is
 
 # ---------------- guided-mode limits for following people (MVP) ----------------
 GUID_TIMEOUT,1.0        # stop if the tracker goes silent for 1 s (default 3 s)
-WPNAV_SPEED,1000        # 10 m/s ceiling; the tracker caps each profile lower (pedestrian 4 m/s)
-WPNAV_ACCEL,400         # 4 m/s^2: the value the offline model and Gazebo runs were validated with
-LOIT_SPEED,800
-ANGLE_MAX,3500          # 35 deg; the model's sprinter case peaks at ~32 deg
-RTL_ALT,2000            # 20 m: CHECK above trees/structures at the field
-RTL_SPEED,500           # 5 m/s home
-LAND_SPEED,50           # cm/s final descent
+# ArduPilot 4.7+ names, SI units (WPNAV_SPEED, WPNAV_ACCEL, LOIT_SPEED, ANGLE_MAX, RTL_ALT, RTL_SPEED and
+# LAND_SPEED no longer exist: a file with the old names loads without them, silently)
+WP_SPD,10               # m/s ceiling; the tracker caps each profile lower (pedestrian 4 m/s)
+WP_ACC,4                # m/s^2: the value the offline model and Gazebo runs were validated with
+LOIT_SPEED_MS,8         # m/s
+ATC_ANGLE_MAX,35        # deg; the model's sprinter case peaks at ~32 deg
+RTL_ALT_M,20            # m: CHECK above trees/structures at the field
+RTL_SPEED_MS,5          # m/s home
+LAND_SPD_MS,0.5         # m/s final descent
 
 # ---------------- fence (backstop behind the tracker's 150 m leash) ----------------
 FENCE_ENABLE,1
