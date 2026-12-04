@@ -354,6 +354,19 @@ def test_no_fly_sends_nothing_and_never_acts():
     assert st.is_airborne is True                          # simulated
 
 
+def test_no_fly_still_shows_real_telemetry_but_commands_nothing():
+    """Watch-only (--no-fly) with a real FC: HUD/run log get mode, altitude, battery; no commands."""
+    fc, st = FakeFC(mode="5", alt=6.2, battery=24.1, gps_sats=38, armed=True), TrackerState()
+    th, sup = run_thread(fc, st, no_fly=True)
+    st.cmd.update(1, 0, 0)
+    time.sleep(0.3)
+    stop(th, st)
+    t = st.telem.snapshot()
+    assert t["mode"] == "5" and t["alt"] == 6.2 and t["battery"] == 24.1 and t["gps_sats"] == 38
+    assert fc.vel == [] and fc.calls == []                 # still never commands, hovers or idles
+    assert st.is_airborne is False                         # no pilot-launch adoption in watch-only
+
+
 def test_no_fly_without_fc_object():
     st = TrackerState()
     th, sup = run_thread(None, st, no_fly=True)
