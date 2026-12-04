@@ -37,6 +37,8 @@ class GCSServer:
 
         self._frame      = None
         self._frame_lock = threading.Lock()
+        self._frame_seq = 0
+        self._jpeg, self._jpeg_seq = None, -1
 
         self._tap        = None
         self._tap_lock   = threading.Lock()
@@ -68,12 +70,20 @@ class GCSServer:
             <body>
                 <div id="status">Tap on the video to lock a target</div>
                 <div id="wrap">
-                    <img id="feed" src="/stream">
+                    <img id="feed" alt="tracker view">
                 </div>
                 <script>
                     const TOKEN = new URLSearchParams(location.search).get('token') || '';
                     const img = document.getElementById('feed');
                     const status = document.getElementById('status');
+                    // One fresh picture at a time: the next is asked for only when this one has
+                    // arrived, so a slow Wi-Fi link gets fewer frames, never old ones.
+                    // (The old continuous stream is still at /stream.)
+                    const PERIOD_MS = {int(round(self.frame_period * 1000))};
+                    function nextFrame() {{ img.src = '/frame.jpg?t=' + Date.now(); }}
+                    img.onload  = function() {{ setTimeout(nextFrame, PERIOD_MS); }};
+                    img.onerror = function() {{ setTimeout(nextFrame, 500); }};
+                    nextFrame();
                     img.addEventListener('click', function(e) {{
                         const rect = img.getBoundingClientRect();
                         // Scale click position to actual frame resolution
@@ -93,6 +103,14 @@ class GCSServer:
             </body>
             </html>
             """
+
+        @self.app.route('/frame.jpg')
+        def frame_jpg():
+            jpeg = self._latest_jpeg()
+            if jpeg is None:
+                return Response(status=503, headers={'Retry-After': '1'})
+            return Response(jpeg, mimetype='image/jpeg',
+                            headers={'Cache-Control': 'no-store'})
 
         @self.app.route('/stream')
         def stream():
@@ -117,6 +135,22 @@ class GCSServer:
                 self._tap = (x, y)
             return jsonify({'status': 'ok', 'x': x, 'y': y})
 
+    def _latest_jpeg(self):
+        """JPEG of the newest frame, encoded once per new frame however many viewers ask."""
+        with self._frame_lock:
+            frame, seq = self._frame, self._frame_seq
+            if frame is None:
+                return None
+            if self._jpeg_seq == seq and self._jpeg is not None:
+                return self._jpeg
+            frame = frame.copy()
+        ok, jpeg = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, self.jpeg_quality])
+        if not ok:
+            return None
+        with self._frame_lock:
+            self._jpeg, self._jpeg_seq = jpeg.tobytes(), seq
+            return self._jpeg
+
     def _mjpeg_generator(self):
         while True:
             with self._frame_lock:
@@ -135,6 +169,7 @@ class GCSServer:
         """Call this every loop iteration with the annotated frame."""
         with self._frame_lock:
             self._frame = frame
+            self._frame_seq += 1
 
     def consume_tap(self):
         """Returns (x, y) once, then resets to None. Call every frame."""
