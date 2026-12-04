@@ -6,7 +6,7 @@
 #   bash scripts/field_autostart.sh status      # is it running? last log lines
 #   bash scripts/field_autostart.sh stop|start  # pause it for bench/HITL work (camera and UART are freed)
 #   bash scripts/field_autostart.sh log         # follow the tracker output live (Ctrl+C to leave)
-#   bash scripts/field_autostart.sh hotspot-on PASSWORD [CHANNEL]   # Pi Wi-Fi hotspot on 5 GHz
+#   bash scripts/field_autostart.sh hotspot-on PASSWORD [CHANNEL]   # Pi Wi-Fi hotspot on 5 GHz (default ch 149)
 #   bash scripts/field_autostart.sh hotspot-off                     # back to joining your normal Wi-Fi
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -42,7 +42,7 @@ case "${1:-}" in
     ;;
   hotspot-on)
     PSK="${2:?usage: hotspot-on PASSWORD [CHANNEL]  (password: 8+ characters)}"
-    CH="${3:-36}"
+    CH="${3:-149}"                # 36 failed on the Pi 5 in Nigeria (4 Dec); 149 works
     if iw reg get 2>/dev/null | grep -q "country 00"; then
       echo "Wi-Fi country is not set (5 GHz hotspots need it): sudo raspi-config > Localisation > WLAN Country"
       exit 1
