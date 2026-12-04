@@ -222,3 +222,27 @@ def test_hotspot_default_channel_is_the_one_that_works_on_the_pi():
     """Channel 36 would not start on the Pi 5 (4 Dec, Nigeria); 149 did."""
     s = open(os.path.join(ROOT, "scripts", "field_autostart.sh")).read()
     assert 'CH="${3:-149}"' in s and "802-11-wireless.band a" in s
+
+
+def test_hud_badge_in_watch_only(monkeypatch):
+    """Watch-only flights showed 'GROUNDED' while airborne; now WATCHING / LOCKED. Normal mode unchanged."""
+    import numpy as np
+    import tracker
+    from tracker_state import TrackerState
+    from pid_controller2 import TrackerPID
+    cfg = yaml.safe_load(open(os.path.join(ROOT, "config.yaml")))
+    texts = []
+    monkeypatch.setattr(tracker.cv2, "putText", lambda img, text, *a, **k: texts.append(text))
+
+    def badge(no_fly, locked, airborne):
+        texts.clear()
+        st = TrackerState()
+        st.locked_id, st.is_airborne = locked, airborne
+        tracker.draw_hud(np.zeros((480, 640, 3), np.uint8), st, [], None, 30.0, TrackerPID(cfg),
+                         "any", no_fly, cfg)
+        return [t for t in texts if t in ("GROUNDED", "TRACKING", "SCANNING", "WATCHING", "LOCKED")]
+
+    assert badge(True, None, False) == ["WATCHING"]
+    assert badge(True, 7, False) == ["LOCKED"]
+    assert badge(False, None, False) == ["GROUNDED"]
+    assert badge(False, 7, True) == ["TRACKING"] and badge(False, None, True) == ["SCANNING"]

@@ -408,7 +408,10 @@ def draw_hud(frame: np.ndarray,
                     color, 1, cv2.LINE_AA)
 
     # Status badge
-    if not state.is_airborne:
+    if no_fly:                               # watch-only: the tracker never marks itself airborne
+        status, scol = ("LOCKED", (0, 255, 0)) if state.locked_id is not None \
+            else ("WATCHING", (0, 165, 255))
+    elif not state.is_airborne:
         status, scol = "GROUNDED",  (0, 0, 255)
     elif state.locked_id is not None:
         status, scol = "TRACKING",  (0, 255, 0)

@@ -83,7 +83,7 @@ def test_fence_is_outside_the_tracker_leash(board):
 def test_guided_timeout_and_accel_match_validation(board):
     P = ALL[board]
     assert P['GUID_TIMEOUT'] <= 1.0
-    assert P['WPNAV_ACCEL'] == 400                      # the offline model's max_accel (4 m/s^2)
+    assert P['WP_ACC'] == 4                             # the offline model's max_accel (4 m/s^2)
 
 
 @pytest.mark.parametrize('board', sorted(FILES))
@@ -159,3 +159,20 @@ def test_values_measured_in_the_first_h743_flights(board):
     assert P['INS_LOG_BAT_MASK'] == 1 and P['MOT_PWM_TYPE'] == 5         # FFT data to set it properly
     assert P['RC11_OPTION'] == 17 and 11 not in (CFG['rc']['lock_channel'], CFG['rc']['release_channel'],
                                                   CFG['rc']['filter_channel'])
+
+
+# Seen on the H743 (ArduCopter 4.8.0-dev, 4 Dec): these old names do not exist any more, so the
+# file loaded without them and the FC kept its defaults (e.g. ATC_ANGLE_MAX 30, RTL_ALT_M 15).
+PRE_4_7_NAMES = {'WPNAV_SPEED', 'WPNAV_ACCEL', 'LOIT_SPEED', 'ANGLE_MAX', 'RTL_ALT', 'RTL_SPEED', 'LAND_SPEED'}
+
+
+@pytest.mark.parametrize('board', sorted(FILES))
+def test_parameter_names_exist_on_ardupilot_4_8(board):
+    P = ALL[board]
+    assert not PRE_4_7_NAMES & set(P)
+    assert P['ATC_ANGLE_MAX'] == 35 and P['RTL_ALT_M'] == 20 and P['WP_SPD'] == 10
+    assert P['LOIT_SPEED_MS'] == 8 and P['RTL_SPEED_MS'] == 5 and P['LAND_SPD_MS'] == 0.5
+
+
+def test_crsf_passthrough_telemetry_kept():
+    assert ALL['h743']['RC_OPTIONS'] == 32      # as configured on the FC: T15 telemetry screen
