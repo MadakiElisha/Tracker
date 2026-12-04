@@ -459,3 +459,20 @@ def test_fcinterface_exposes_everything_the_fc_thread_calls():
                   ('connect', 'disconnect', 'telemetry_at', 'consume_rc_events', 'arm_and_takeoff',
                    'abort_takeoff'))
     assert not fake, f"FakeFC lacks: {fake}"
+
+
+def test_connect_requests_every_message_the_tracker_reads(monkeypatch):
+    """The tracker asks the FC for each message itself (SET_MESSAGE_INTERVAL), so HUD, leash and
+    battery work whatever the FC's stream-rate parameters (SRn_/MAVn_) are."""
+    from unittest import mock
+    from pymavlink import mavutil
+    import fc_interface5 as fci
+    hb = mock.Mock(); hb.get_srcSystem.return_value = 1; hb.get_srcComponent.return_value = 1
+    master = mock.Mock()
+    master.recv_match.side_effect = lambda **kw: hb if kw.get('type') == 'HEARTBEAT' else None
+    monkeypatch.setattr(mavutil, 'mavlink_connection', lambda *a, **k: master)
+    b = fci.ArduPilotBackend('udp:127.0.0.1:14550')
+    assert b._connect_impl()
+    asked = {c.args[4] for c in master.mav.command_long_send.call_args_list
+             if c.args[2] == mavutil.mavlink.MAV_CMD_SET_MESSAGE_INTERVAL}
+    assert {1, 24, 30, 33, 65} <= asked     # SYS_STATUS, GPS_RAW_INT, ATTITUDE, GLOBAL_POSITION_INT, RC_CHANNELS
