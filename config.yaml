@@ -149,8 +149,8 @@ fc:
 
 # --- RC Channel Mapping ---
 rc:
-  lock_channel: 7              # CH7 rising edge → lock largest target
-  release_channel: 8           # CH8 rising edge → release lock
+  lock_channel: 7              # CH7 2-position switch: flip up = lock largest target ...
+  release_channel: 7           # ... flip down = release. (Set 8 for a separate release button.)
   filter_channel: 9            # CH9 position → class filter
   high_threshold: 1700         # PWM above this = HIGH
   low_threshold: 1300          # PWM below this = LOW (for 3-pos switch)

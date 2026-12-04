@@ -7,7 +7,7 @@ everything is done with the T15 switches, which reach the Pi through the flight 
 ```
 battery in ──► Pi boots (~40 s) ──► tracker starts (field.env settings) ──► "TRK READY 29fps hailo"
                                                                                  │
-   pilot: Loiter ─► Guided (CH6) ─► CH7 lock ─► follows ─► CH8 release / any other mode = pilot
+   pilot: Loiter ─► Guided (CH6) ─► CH7 up = lock ─► follows ─► CH7 down = release / any other mode = pilot
                                                                                  │
    Mission Planner (MicoAir) shows:  TRK LOCKED #7 pedestrian · TRK LOST #7 searching ·
                                      TRK REACQUIRED #7 · TRK RELEASED · TRK VIDEO LOST
