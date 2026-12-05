@@ -12,7 +12,8 @@ a moving drone it:
     (camera.csi.lens_position, dioptres, 0 = infinity) or, when libcamera has no AF
     algorithm for the sensor, by driving the lens motor directly (camera.csi.vcm_focus)
   * rotates the image 180 deg for an upside-down mount (camera.csi.rotate)
-  * optionally fixes a short shutter (camera.csi.max_exposure_us); gain stays automatic
+  * automatic exposure, by default libcamera's 'short' profile (camera.csi.exposure_mode);
+    optionally a fixed shutter instead (camera.csi.max_exposure_us > 0; gain stays automatic)
   * delivers frames already in BGR order at the size tracker.py asks for
 
 Picamera2 comes from apt on Raspberry Pi OS (python3-picamera2), so run the
@@ -109,8 +110,11 @@ class CsiCamera:
             self.focus_device = set_vcm_focus(int(vcm), **kw)
             if self.focus_device is None:
                 raise RuntimeError("camera.csi.vcm_focus is set but no lens motor (focus_absolute) was found")
+        self.exposure_mode = str(cfg.get('exposure_mode') or 'normal').lower()
         if self.max_exposure_us:
             self._limit_exposure()
+        else:
+            self._set_exposure_mode()
         self._lock = threading.Lock()
         self._new = threading.Event()
         self._frame = None
@@ -134,6 +138,23 @@ class CsiCamera:
         # setting ExposureTime also freezes gain; check the image on the bench.)
         try:
             self._cam.set_controls({"ExposureTime": self.max_exposure_us})
+        except Exception:
+            pass
+
+    AE_MODES = {'normal': 0, 'short': 1, 'long': 2}
+
+    def _set_exposure_mode(self) -> None:
+        # Automatic exposure (bright sun needs well under 1 ms; a FIXED 3 ms shutter left
+        # 15-40 % of the picture saturated on 5 Dec). 'short' = libcamera's short-exposure
+        # profile: it raises gain before it lengthens the shutter, which limits motion blur.
+        if self.exposure_mode not in self.AE_MODES:
+            raise ValueError(f"camera.csi.exposure_mode must be one of {sorted(self.AE_MODES)}, "
+                             f"got {self.exposure_mode!r}")
+        props = getattr(self._cam, 'camera_controls', {}) or {}
+        if self.exposure_mode == 'normal' or 'AeExposureMode' not in props:
+            return
+        try:
+            self._cam.set_controls({"AeEnable": True, "AeExposureMode": self.AE_MODES[self.exposure_mode]})
         except Exception:
             pass
 
