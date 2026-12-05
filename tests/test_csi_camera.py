@@ -240,3 +240,28 @@ def test_sensor_mode_forced_only_when_configured():
     cam = CsiCamera(0, 64, 48, 30, {}, picamera_cls=make())
     cam.release()
     assert FakePicam.instances[-1].config["sensor"] is None
+
+
+def test_default_is_auto_exposure_short_profile():
+    """5 Dec: a fixed 3 ms shutter saturated 15-40 % of the picture in sun. Default now: auto
+    exposure with libcamera's short profile; a fixed shutter only when max_exposure_us > 0."""
+    import yaml, os
+    cfg = yaml.safe_load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.yaml')))
+    csi = cfg['camera']['csi']
+    assert csi['max_exposure_us'] == 0 and csi['exposure_mode'] == 'short'
+    fac = make()
+    def with_ae(index):
+        cam = fac(index); cam.camera_controls["AeExposureMode"] = (0, 3); return cam
+    cam = CsiCamera(0, 640, 480, 30, csi, picamera_cls=with_ae)
+    cam.release()
+    sets = FakePicam.instances[-1].controls_set
+    assert {"AeEnable": True, "AeExposureMode": 1} in sets and all("ExposureTime" not in c for c in sets)
+
+
+def test_exposure_mode_validated_and_skipped_when_unsupported():
+    cam = CsiCamera(0, 640, 480, 30, {"exposure_mode": "short"}, picamera_cls=make())   # no AeExposureMode
+    cam.release()
+    assert all("AeExposureMode" not in c for c in FakePicam.instances[-1].controls_set)
+    import pytest
+    with pytest.raises(ValueError):
+        CsiCamera(0, 640, 480, 30, {"exposure_mode": "sunny"}, picamera_cls=make())

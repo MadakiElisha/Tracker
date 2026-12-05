@@ -86,7 +86,10 @@ class StatusAnnouncer:
                     self._unseen_since = now
                 if not self._lost_reported and now - self._unseen_since >= self.lost_after_s:
                     self._lost_reported = True
-                    self._emit(f"TRK LOST #{locked_id} searching", WARNING, 'lock')
+                    if self._pending.get('lock', ('',))[0] == f"TRK REACQUIRED #{locked_id}":
+                        del self._pending['lock']     # back before REACQUIRED went out: still lost, say nothing
+                    else:
+                        self._emit(f"TRK LOST #{locked_id} searching", WARNING, 'lock')
         self._flush(now)
 
     # -- internals ----------------------------------------------------------------

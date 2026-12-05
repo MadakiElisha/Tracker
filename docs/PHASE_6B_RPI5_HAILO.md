@@ -68,7 +68,8 @@ the `.pt` file otherwise (the log line `Model loaded: ... (backend: hailo)` conf
 
 `--source csi:N` uses Picamera2 (`csi_camera.py`): frames at 640×480 in BGR, focus **locked** on autofocus
 sensors (`camera.csi.lens_position`, 0.0 = infinity), optional fixed short shutter
-(`camera.csi.max_exposure_us`, default 3000 µs) with automatic gain, and always the newest frame.
+(automatic exposure with libcamera's short-shutter profile, `camera.csi.exposure_mode: short`; a fixed
+shutter only if `camera.csi.max_exposure_us` > 0, which overexposed in full sun at 3000 µs), and always the newest frame.
 
 `--camera NAME` sets the field of view the controller uses. It must match the lens:
 

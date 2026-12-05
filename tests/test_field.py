@@ -246,3 +246,14 @@ def test_hud_badge_in_watch_only(monkeypatch):
     assert badge(True, 7, False) == ["LOCKED"]
     assert badge(False, None, False) == ["GROUNDED"]
     assert badge(False, 7, True) == ["TRACKING"] and badge(False, None, True) == ["SCANNING"]
+
+
+def test_lost_reacquired_blip_lost_again_sends_one_lost():
+    """5 Dec: 'LOST #136' went out twice: a one-frame sighting queued REACQUIRED, then LOST again."""
+    a, clk, out = make(min_interval_s=1.0, lost_after_s=0.5)
+    a.update(136, True)                                   # LOCKED
+    clk.t += 1.2; a.update(136, False); clk.t += 0.6; a.update(136, False)   # LOST sent
+    clk.t += 0.1; a.update(136, True)                     # blip: REACQUIRED queued (rate limit)
+    clk.t += 0.1; a.update(136, False); clk.t += 0.6; a.update(136, False)  # lost again
+    clk.t += 2.0; a.update(136, False)
+    assert [m for m, _ in out] == ["TRK LOCKED #136", "TRK LOST #136 searching"]

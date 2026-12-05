@@ -648,7 +648,11 @@ def main():
     if run_log.path:
         log.info("Run log: %s", run_log.path)
     cmd_ch = CommandChannel(args.cmd_file) if args.cmd_file else None
-    recorder = VideoRecorder(args.record, 20.0, (fw, fh), segment_s=args.record_segment_s) \
+    # Playback speed = real time: the Pi camera runs at camera.csi.fps (30); 5 Dec recordings
+    # written at 20 played 1.5x slow. Other sources keep 20 as before.
+    rec_fps = float((cfg['camera'].get('csi') or {}).get('fps', 30)) \
+        if str(args.source).startswith('csi') else 20.0
+    recorder = VideoRecorder(args.record, rec_fps, (fw, fh), segment_s=args.record_segment_s) \
         if args.record else None
     if recorder is not None and not recorder.ok:
         log.warning("Cannot write video '%s'; recording is off.", args.record)
