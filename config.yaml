@@ -222,7 +222,7 @@ camera:
       pitch_deg: 20.0
       csi:
         sensor_size: [2328, 1748]   # 2x2-binned FULL view; libcamera otherwise picks a cropped 1920x1080 mode
-        vcm_focus: 1680             # focus_sweep.py in this full-view mode, 2026-11-07: peak 1680, 15x out-of-focus level
+        vcm_focus: 1800             # focus_sweep.py outdoors at 15-20 m on the drone, 2026-12-07: peak 1800, 22x out-of-focus (1680 = bench, close range)
     imx477_12mm:               # rolling shutter, 12 mm telephoto: bench tests only, too narrow to follow
       hfov_deg: 29.4
       pitch_deg: 20.0
