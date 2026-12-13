@@ -34,7 +34,7 @@ This is a full perception-to-control pipeline designed for real deployment.
 **Status (Dec 2026):** flying on hardware. A 13" quad (DAKEFPV H743, ArduCopter 4.8.0-dev) carries a
 Raspberry Pi 5 + AI HAT+ (Hailo-8) and an IMX519 ribbon camera. The tracker runs at 30 fps with ~22 ms
 detection, starts by itself on boot, takes lock/release/filter from the pilot's radio and reports to
-Mission Planner. Watch-only flights (6-7 Dec) and the **first GUIDED walker follow (8 Dec)** have been
+the ground control station (GCS). Watch-only flights (6-7 Dec) and the **first GUIDED walker follow (8 Dec)** have been
 flown; the walker stage is not yet signed off (see *Where the project stands*). Earlier validation:
 unit tests, an offline closed-loop model and Gazebo + ArduPilot SITL runs. Earlier iterations of the
 code live in `legacy/`.
@@ -64,7 +64,7 @@ The day-by-day test cards, results and current hardware facts live in the projec
 - **Occlusion handling** — Kalman prediction, dropout coasting and appearance re-ID (colour, position, size)
 - **Three target assignment methods** — RC switch (CH7), GCS browser tap-to-lock, OpenCV window click
 - **CH9 class filter** — 3-position RC switch: Any / Person / Vehicle
-- **Status in Mission Planner** — `TRK READY / LOCKED / LOST / REACQUIRED / RELEASED / VIDEO LOST` messages, also saved in the FC log
+- **Status on the ground control station** — `TRK READY / LOCKED / LOST / REACQUIRED / RELEASED / VIDEO LOST` messages, also saved in the FC log
 - **Field auto-start** — systemd service starts the tracker on boot, records 60 s video segments and a per-frame CSV
 - **FC abstraction layer** — ArduPilot today; PX4, iNav and Betaflight planned
 - **Watchdog failsafe** — zero-velocity hover triggered automatically if tracker stream dies
@@ -142,7 +142,7 @@ Tracker/
 ├── reid.py                # Re-ID: pick the target back up under a new track id
 ├── class_vote.py          # Steady class per lock (stops car/van/truck flips)
 ├── profiles.py            # Mission profiles (pedestrian, jogger, runner, vehicle, ...)
-├── status_announcer.py    # TRK ... status messages to Mission Planner
+├── status_announcer.py    # TRK ... status messages to the ground control station
 ├── pi_health.py           # Pi temperature / throttling in the run log
 ├── analyze_run.py         # PASS/FAIL scoring of a run log
 ├── model_download.py      # Fetches the VisDrone YOLO11n weights (visdrone_yolo11n.pt)
@@ -250,7 +250,7 @@ See full deployment guides in `/docs`:
 | Pi | user `trackerpi`, hostname `tracker-pi`; powered from its own buck converter |
 | Camera | IMX519 (`--camera imx519_78`) on Pi CAM/DISP 1, tilted ~20° down, focus 1800, auto exposure (short profile) |
 | Pi ↔ FC | Pi GPIO UART (`/dev/ttyAMA0`, 921600) ↔ H743 UART6 |
-| Ground station | Mission Planner over the MicoAir radio (H743 UART2, 57600): telemetry + `TRK` messages |
+| Ground control station | GCS over the MicoAir radio (H743 UART2, 57600): telemetry + `TRK` messages |
 | Video check on the ground | Pi hotspot `TrackerPi` (5 GHz, channel 149) → `http://10.43.0.1:8080` |
 | Settings | `field.env` (camera, model, profile, `NO_FLY`): `NO_FLY=1` watches only, `0` lets the tracker fly in Guided |
 
@@ -339,7 +339,7 @@ python3 scripts/hailo_selftest.py --source csi:0 --camera imx519_78
 - Hardware deployment guides (Jetson + RPi5 + Hailo)
 - iNav / Betaflight MSP RC injection
 - ✅ Appearance re-ID (colour, position, size) and dropout coasting
-- ✅ Pi 5 + Hailo-8 on the drone, field auto-start, status messages to Mission Planner
+- ✅ Pi 5 + Hailo-8 on the drone, field auto-start, status messages to the ground control station
 - ✅ First GUIDED walker follow on hardware (8 Dec 2026)
 - Walker stage sign-off, then jogger and vehicle stages
 - Learned re-ID features (stronger than colour histograms)
