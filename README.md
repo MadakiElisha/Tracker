@@ -250,7 +250,7 @@ See full deployment guides in `/docs`:
 | Pi | user `trackerpi`, hostname `tracker-pi`; powered from its own buck converter |
 | Camera | IMX519 (`--camera imx519_78`) on Pi CAM/DISP 1, tilted ~20° down, focus 1800, auto exposure (short profile) |
 | Pi ↔ FC | Pi GPIO UART (`/dev/ttyAMA0`, 921600) ↔ H743 UART6 |
-| Ground control station | GCS over the MicoAir radio (H743 UART2, 57600): telemetry + `TRK` messages |
+| Ground control station | Connected over the MicoAir radio (H743 UART2, 57600): telemetry + `TRK` messages |
 | Video check on the ground | Pi hotspot `TrackerPi` (5 GHz, channel 149) → `http://10.43.0.1:8080` |
 | Settings | `field.env` (camera, model, profile, `NO_FLY`): `NO_FLY=1` watches only, `0` lets the tracker fly in Guided |
 
