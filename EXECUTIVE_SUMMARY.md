@@ -1,10 +1,10 @@
-> **Status update (Nov 2026):** config-driven PID, safety supervisor, hardened FC layer (ArduPilot only; PX4 raises NotImplementedError), run logging and analyzers, offline closed-loop model, mission profiles, re-ID and dropout coasting, Gazebo highway scenario and the exhibition demo launcher are implemented; 291 tests pass. Gazebo runs have been flown (walker, runner, car). NOT yet done: Hailo inference in `tracker.py`, Pi camera (CSI) source, HITL on the Pi, real hardware. Corrections to the text below: the Raspberry Pi AI HAT+ 26 TOPS carries a **Hailo-8** (the 13 TOPS version carries the Hailo-8L), and HEF files are compiled per chip; the **IMX477 is a rolling-shutter sensor** (the IMX296 is the global-shutter option). See docs/SIM_VALIDATION.md.
+> **Status update (Dec 2026):** flying on hardware. A 13" quad (DAKEFPV H743, ArduCopter 4.8.0-dev) carries a Raspberry Pi 5 + AI HAT+ (Hailo-8) and an IMX519 camera; the tracker runs at 30 fps (~22 ms detection), starts on boot, takes lock/release/filter from the pilot's radio and reports `TRK` status to Mission Planner. Watch-only flights were flown 6–7 Dec and the first GUIDED walker follow on 8 Dec; the walker stage is not yet signed off. 430 tests pass. Only the ArduPilot backend exists (PX4 raises NotImplementedError; iNav/Betaflight not started). Hardware notes: the AI HAT+ 26 TOPS carries a **Hailo-8** (the 13 TOPS version the Hailo-8L) and HEF files are compiled per chip; the **IMX477 and IMX519 are rolling-shutter sensors** (the IMX296 is the global-shutter option; the one on hand is monochrome). The README's *Where the project stands* table is the current summary; sections below are the original Version 1.0 reference and are kept for the use cases and hardware options.
 
 # DRONE TRACKER SYSTEM
 ## Executive Summary, Hardware Specification & Use Case Reference
 
 **Document Version:** 1.0
-**Project Status:** Active Development — Phase 5 Complete, Phase 6 Pending Hardware
+**Project Status:** Active Development — flying on hardware (see the status update above)
 **Classification:** Internal Reference Document
 
 ---
@@ -35,9 +35,9 @@ comprising six integrated components:
    detected object across frames, with Kalman filter prediction during occlusion.
 
 2. **Flight Controller Interface** — A hardware-agnostic abstraction layer that
-   communicates with ArduPilot, PX4, iNav, and Betaflight flight controllers via
-   MAVLink or MSP protocol, with a watchdog failsafe and queue-based command
-   architecture.
+   communicates with ArduPilot flight controllers over MAVLink (PX4, iNav and
+   Betaflight backends are planned, not implemented), with a watchdog failsafe and
+   queue-based command architecture.
 
 3. **3-Axis PID Controller** — A three-axis proportional-integral-derivative
    controller that converts target position in the camera frame into velocity
@@ -63,18 +63,20 @@ Phase 2: Perception Pipeline            COMPLETE ✅
 Phase 3: FC Abstraction Layer           COMPLETE ✅
 Phase 4: 3-Axis PID Controller         COMPLETE ✅
 Phase 5: Target Assignment              COMPLETE ✅
-Phase 6: Hardware Deployment Guides     COMPLETE ✅ (awaiting hardware)
+Phase 6: Hardware Deployment (Pi 5)     COMPLETE ✅ (13" quad, Dec 2026)
 Phase 7: iNav/Betaflight MSP            PENDING ⏳
-Phase 8: Appearance-Based Re-ID         PENDING ⏳
+Phase 8: Appearance-Based Re-ID         DONE ✅ (colour, position, size)
 Phase 9: OSD Goggles Integration        PENDING ⏳
+Field: watch-only flights               DONE ✅ (6-7 Dec)
+Field: GUIDED walker follow             FIRST FLIGHT ✅ (8 Dec), sign-off pending
 ```
 
 ### What Is Not Yet Done
 
-- End-to-end sim validation of the full flying follow loop
-- Physical hardware procurement and first deployment
-- iNav and Betaflight MSP RC injection backends
-- Appearance-based Re-ID for automatic re-lock after full occlusion
+- Walker stage sign-off (two passing GUIDED runs), then jogger and vehicle stages
+- AutoTune and a working current sensor on the 13" quad
+- iNav and Betaflight MSP RC injection backends; PX4 backend
+- OSD / goggles view of the tracker video
 
 ---
 

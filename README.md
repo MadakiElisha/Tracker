@@ -31,8 +31,28 @@ FPV drone, commanding an ArduPilot flight controller over MAVLink
 (PX4, iNav and Betaflight backends are planned, not implemented).
 
 This is a full perception-to-control pipeline designed for real deployment.
-**Status:** validated in unit tests, an offline closed-loop model and Gazebo + ArduPilot SITL runs;
-not yet flown on hardware. Earlier iterations of the code live in `legacy/`.
+**Status (Dec 2026):** flying on hardware. A 13" quad (DAKEFPV H743, ArduCopter 4.8.0-dev) carries a
+Raspberry Pi 5 + AI HAT+ (Hailo-8) and an IMX519 ribbon camera. The tracker runs at 30 fps with ~22 ms
+detection, starts by itself on boot, takes lock/release/filter from the pilot's radio and reports to
+Mission Planner. Watch-only flights (6-7 Dec) and the **first GUIDED walker follow (8 Dec)** have been
+flown; the walker stage is not yet signed off (see *Where the project stands*). Earlier validation:
+unit tests, an offline closed-loop model and Gazebo + ArduPilot SITL runs. Earlier iterations of the
+code live in `legacy/`.
+
+---
+
+## Where the project stands
+
+| Stage | State |
+|---|---|
+| Simulation (Gazebo + SITL: walker, runner, car, highway) | Done |
+| Pi 5 + Hailo-8 + IMX519 on the bench, HITL | Done |
+| Airframe: 13" H743 flying, parameters loaded | Done; AutoTune and the current sensor still open |
+| Watch-only flights (tracker on, `NO_FLY=1`) | Done 6–7 Dec: lock, re-ID, TRK messages, recordings |
+| GUIDED walker follow | First flight 8 Dec: follows, steering centred 97 %, pilot takeover instant; distance hold and class filter to repeat |
+| Jogger, vehicle stages | Not started |
+
+The day-by-day test cards, results and current hardware facts live in the project's Test Cards doc.
 
 ---
 
@@ -41,12 +61,14 @@ not yet flown on hardware. Earlier iterations of the code live in `legacy/`.
 - **Multi-class detection** — persons, cars, motorcycles, buses, trucks simultaneously
 - **Persistent track locking** — ByteTrack assigns stable IDs across frames
 - **3-axis PID control** — yaw, forward/back, and altitude all respond to target position
-- **Occlusion handling** — Kalman filter prediction keeps tracking through temporary disappearances
+- **Occlusion handling** — Kalman prediction, dropout coasting and appearance re-ID (colour, position, size)
 - **Three target assignment methods** — RC switch (CH7), GCS browser tap-to-lock, OpenCV window click
-- **CH9 class filter** — 3-position RC switch cycles between Person / Vehicle / Any
+- **CH9 class filter** — 3-position RC switch: Any / Person / Vehicle
+- **Status in Mission Planner** — `TRK READY / LOCKED / LOST / REACQUIRED / RELEASED / VIDEO LOST` messages, also saved in the FC log
+- **Field auto-start** — systemd service starts the tracker on boot, records 60 s video segments and a per-frame CSV
 - **FC abstraction layer** — ArduPilot today; PX4, iNav and Betaflight planned
 - **Watchdog failsafe** — zero-velocity hover triggered automatically if tracker stream dies
-- **Browser GCS** — live annotated video + tap-to-lock from any device on the network
+- **Browser GCS** — live annotated video (pull viewer, ~0.16 s delay over Wi-Fi) + tap-to-lock
 - **Mission profiles** — pedestrian, jogger, runner, vehicle, motorcycle, highway; switchable in flight
 - **Re-ID and dropout coasting** — the lock survives short detection gaps and tracker ID changes
 
@@ -65,7 +87,7 @@ not yet flown on hardware. Earlier iterations of the code live in `legacy/`.
 │  (TensorRT / HailoRT / PyTorch)                         │       │
 │      │                                                  │       │
 │      ▼                                                  ▼       │
-│  ByteTrack Multi-Object Tracker          GCS Browser (Flask)    │
+│  ByteTrack Multi-Object Tracker       GCS Browser (waitress)    │
 │      │                                  Live feed + tap-to-lock │
 │      ▼                                                  │       │
 │  Target Selector ◄──────────────────────────────────────┘       │
@@ -94,7 +116,10 @@ not yet flown on hardware. Earlier iterations of the code live in `legacy/`.
 | Dev PC (SITL) | PyTorch CPU/CUDA | 19 FPS measured in Gazebo | ~0.3 s end to end |
 | Jetson Orin Nano | TensorRT FP16 | 80-120 FPS | 8-12ms |
 | Jetson Orin NX | TensorRT FP16 | 120-180 FPS | 5-8ms |
-| RPi 5 + AI HAT+ 26 TOPS (Hailo-8) | HailoRT INT8 | to be measured | to be measured |
+| RPi 5 + AI HAT+ 26 TOPS (Hailo-8) | HailoRT INT8 | 30 FPS (camera-limited), measured on the drone | ~22 ms detection |
+
+Jetson rows are vendor-class estimates, not measured on this project. The flying setup is the Pi 5.
+The AI HAT+ 26 TOPS carries a **Hailo-8** (the 13 TOPS version the Hailo-8L); HEF files are compiled per chip.
 
 ---
 
@@ -114,15 +139,22 @@ Tracker/
 ├── csi_camera.py          # Pi ribbon camera source (--source csi:0), focus locked, short shutter
 ├── model_select.py        # Hailo HEF vs .pt selection, camera presets (--camera)
 ├── run_logger.py          # Per-frame CSV run log
+├── reid.py                # Re-ID: pick the target back up under a new track id
+├── class_vote.py          # Steady class per lock (stops car/van/truck flips)
+├── profiles.py            # Mission profiles (pedestrian, jogger, runner, vehicle, ...)
+├── status_announcer.py    # TRK ... status messages to Mission Planner
+├── pi_health.py           # Pi temperature / throttling in the run log
 ├── analyze_run.py         # PASS/FAIL scoring of a run log
 ├── model_download.py      # Fetches the VisDrone YOLO11n weights (visdrone_yolo11n.pt)
 ├── tracker_logger.py      # Logging helpers
 ├── inference_backend.py   # Hardware auto-detection (Jetson/RPi5/PC)
-├── tests/                 # 291 tests: python3 -m pytest tests -q
+├── tests/                 # 430 tests: python3 -m pytest tests -q
 ├── sim/                   # launch_sim.sh, move_target.py, add_camera_to_iris.py, worlds/, params/
-├── scripts/setup_python_env.sh
-├── deployment/            # TensorRT / Hailo export
-├── docs/                  # SETUP_UBUNTU_24_04.md, SIM_VALIDATION.md, Jetson & RPi5 guides
+├── scripts/               # setup_pi.sh, field_autostart.sh, run_field.sh, hailo_selftest.py, focus_sweep.py, ...
+├── deployment/            # TensorRT / Hailo export, tracker-field.service, field.env.example
+├── params/                # ArduCopter parameter files for the 13" quad (H743, spare F405)
+├── trackers/              # ByteTrack settings tuned for the drone
+├── docs/                  # setup, simulation, Pi/Hailo, 13" airframe, field and test guides
 ├── legacy/                # Earlier iterations kept for reference
 └── requirements*.txt
 ```
@@ -162,7 +194,6 @@ python3 tracker.py --connect 127.0.0.1:14550 --source gz:/drone/camera   # termi
 | Tap video at http://localhost:8080 | Browser lock (set `gcs.token`) |
 
 Validation: `docs/SIM_VALIDATION.md`. Tests: `python3 -m pytest tests -q`.
-Status: unit and wiring tests pass; the live Gazebo closed loop and real hardware are NOT yet validated.
 
 ---
 
@@ -172,18 +203,28 @@ Status: unit and wiring tests pass; the live Gazebo closed loop and real hardwar
 |-------------|----------|------------|--------|
 | ArduPilot | MAVLink 2.0 | UART / UDP | ✅ Full support |
 | PX4 | MAVLink 2.0 | UART / UDP | ❌ Not implemented |
-| iNav | MSP | UART | 🔄 |
-| Betaflight | MSP | UART | 🔄 |
+| iNav | MSP | UART | ⏳ Planned |
+| Betaflight | MSP | UART | ⏳ Planned |
 
 ---
 
 ## RC Channel Mapping
 
-| Channel | Switch Type | Function |
-|---------|-------------|----------|
-| CH7 | 2-position momentary | Lock on largest visible target |
-| CH7 | 2-position toggle | Release lock |
-| CH9 | 3-position switch | Class filter: Any / Person / Vehicle |
+As set up on the 13" quad (Jumper T15, ELRS). The tracker reads CH7 and CH9; the rest belong to ArduPilot.
+
+| Channel | Switch | Function |
+|---------|--------|----------|
+| CH5 | 2-position | Arm |
+| CH6 | 3-position | AltHold / Loiter / Guided — any mode other than Guided gives the pilot control at once |
+| CH7 | 3-position | Top = lock the largest visible target allowed by CH9; moving it down from top = release |
+| CH8 | — | Spare (unassigned) |
+| CH9 | 3-position | Class filter: Any / Person / Vehicle |
+| CH10 | 2-position | RTL |
+| CH11 | 2-position | AutoTune |
+
+`RC7_OPTION`, `RC8_OPTION` and `RC9_OPTION` must be 0 so ArduPilot leaves those channels to the tracker.
+With CH9 on **Any**, CH7 locks whatever box is largest, which can be a parked car (seen 8 Dec): put CH9
+on **Person** before locking a person.
 
 In SITL, simulate with MAVProxy: `rc 7 2000`, `rc 7 1000`, `rc 9 1500`
 
@@ -197,6 +238,21 @@ See full deployment guides in `/docs`:
   CSI camera, UART FC, autostart
 - **[RPi 5 + AI HAT+ 26 TOPS →](docs/PHASE_6B_RPI5_HAILO.md)** setup script, VisDrone → Hailo-8 export,
   ribbon camera, UART FC
+- **[13" airframe (ArduCopter) →](docs/ARDUPILOT_SETUP_13IN.md)** H743 ports, parameter files, first flights, AutoTune
+- **[Pi on board →](docs/PI_ONBOARD.md)** wiring, bench steps, first flights with the tracker watching
+- **[Field auto-start →](docs/FIELD_AUTOSTART.md)** tracker service, `field.env`, hotspot, recordings
+- **[HITL →](docs/HITL.md)** Pi + Hailo in the loop with SITL
+
+### Field setup (13" quad)
+
+| Item | Setting |
+|---|---|
+| Pi | user `trackerpi`, hostname `tracker-pi`; powered from its own buck converter |
+| Camera | IMX519 (`--camera imx519_78`) on Pi CAM/DISP 1, tilted ~20° down, focus 1800, auto exposure (short profile) |
+| Pi ↔ FC | Pi GPIO UART (`/dev/ttyAMA0`, 921600) ↔ H743 UART6 |
+| Ground station | Mission Planner over the MicoAir radio (H743 UART2, 57600): telemetry + `TRK` messages |
+| Video check on the ground | Pi hotspot `TrackerPi` (5 GHz, channel 149) → `http://10.43.0.1:8080` |
+| Settings | `field.env` (camera, model, profile, `NO_FLY`): `NO_FLY=1` watches only, `0` lets the tracker fly in Guided |
 
 ### Model and camera selection
 
@@ -240,7 +296,8 @@ python3 scripts/hailo_selftest.py --source csi:0 --camera imx519_78
 - **Confidence threshold / resolution:** see `config.yaml` (default 0.35, 640x480)
 
 ### Tracking
-- **Tracker:** ByteTrack via Ultralytics; lock dropped after `tracking.max_lost_frames`
+- **Tracker:** ByteTrack via Ultralytics with drone settings (`trackers/bytetrack_drone.yaml`, 1.5 s track memory)
+- **Re-ID:** when the locked track disappears, new tracks are scored on colour, predicted position and size for up to 6 s before the lock is released
 
 ### Control
 - All gains and limits live in `config.yaml` (`pid:`, `flight:`, `safety:`)
@@ -257,8 +314,16 @@ python3 scripts/hailo_selftest.py --source csi:0 --camera imx519_78
 
 ## Known Limitations
 
-- Occlusion handling is Kalman-based prediction only — no appearance Re-ID yet
-- iNav and Betaflight MSP backends not yet implemented
+- **Rolling-shutter jello** on the IMX519 from 50–60 Hz motor vibration. Measured 6–8 Dec, it did not
+  cause the tracking losses; mechanical fixes (prop balance, centring the weight, soft-mounting the Pi
+  and camera together) reduce it. The IMX296 on hand is the monochrome version (IMX296LL), so it is not
+  used: the colour re-ID needs colour.
+- **Small targets:** a person 15–20 m away is ~20×70 px; single-frame detector misses then give new
+  track IDs that re-ID has to pick up. Re-ID is colour/position/size only, not a learned appearance model.
+- **CH9 on Any** lets CH7 lock vehicles as well as people (see RC mapping).
+- **Current sensor** on the 13" reads ~70 A at rest, so the mAh-based battery failsafes are off; the voltage
+  failsafes are active.
+- iNav, Betaflight and PX4 backends are not implemented (ArduPilot only)
 - GCS runs on waitress; set a token and keep it off untrusted networks
 - TensorRT engines are hardware-specific — rebuild on each target device
 
@@ -268,12 +333,16 @@ python3 scripts/hailo_selftest.py --source csi:0 --camera imx519_78
 
 - Simulation environment (Gazebo + ArduPilot SITL)
 - Perception pipeline (YOLO11n + ByteTrack)
-- FC abstraction layer (ArduPilot + PX4)
+- FC abstraction layer (ArduPilot; PX4 planned)
 - 3-axis PID controller
 - Target assignment (RC switch + GCS tap + mouse click)
 - Hardware deployment guides (Jetson + RPi5 + Hailo)
 - iNav / Betaflight MSP RC injection
-- Appearance-based Re-ID for full occlusion recovery
+- ✅ Appearance re-ID (colour, position, size) and dropout coasting
+- ✅ Pi 5 + Hailo-8 on the drone, field auto-start, status messages to Mission Planner
+- ✅ First GUIDED walker follow on hardware (8 Dec 2026)
+- Walker stage sign-off, then jogger and vehicle stages
+- Learned re-ID features (stronger than colour histograms)
 - OSD text injection to FPV goggles
 - HDZero bounding box overlay on FPV feed
 
