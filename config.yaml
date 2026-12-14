@@ -244,6 +244,10 @@ profiles:
       z: {mode: altitude, target_altitude: 6.0}
       feedforward: {enabled: false}   # fixed camera: feed-forward noise hurts at walking speed
       setpoint_area_by_class: {0: 0.003, 1: 0.003}
+      # 14 Dec flight: a walker 30-80 % too far sits high in the frame (err_y -0.26 ... -0.37), where the
+      # shared gate (0.22/0.42) cut the forward command to 1/4 and the drone stalled behind at < 1 m/s.
+      # Flying forward moves a target at the top DOWN, so the top edge starts later; bottom unchanged.
+      forward_gate: {y_top_start: 0.32, y_top_full: 0.48}
   runner:                      # sprinter / cyclist, up to ~10 m/s
     camera: {gimbal: false}
     flight: {max_forward_speed: 10.0, target_altitude: 6.0}

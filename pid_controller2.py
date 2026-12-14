@@ -188,6 +188,9 @@ class TrackerPID:
         self.gate_enabled = g.get('enabled', True)
         self.gate_x = (g.get('x_start', 0.20), g.get('x_full', 0.45))
         self.gate_y = (g.get('y_start', 0.25), g.get('y_full', 0.45))
+        # Top edge (target high in the frame, error_y < 0): flying forward moves a down-tilted camera's
+        # target DOWN, toward the centre, so the top can start later. Defaults = the same as the bottom.
+        self.gate_y_top = (g.get('y_top_start', self.gate_y[0]), g.get('y_top_full', self.gate_y[1]))
         self.smooth_alpha = cfg.get('smooth_alpha', 0.4)
         # Minimum ground range: never fly TOWARD a target closer than this. Measured from the
         # ground geometry (altitude, camera pitch + lean, where the box bottom sits in the image),
@@ -326,8 +329,9 @@ class TrackerPID:
                 raw_vx = 0.0                        # may still back off, never close in
                 self.min_range_active = True
         if self.gate_enabled and raw_vx > 0.0:      # only gate approaching, never retreat
+            gy = self.gate_y_top if error_y_ctrl < 0.0 else self.gate_y
             raw_vx *= (_ramp(abs(error_x), *self.gate_x) *
-                       _ramp(abs(error_y_ctrl), *self.gate_y))
+                       _ramp(abs(error_y_ctrl), *gy))
 
         if self.reverse_limit is not None and raw_vx < -self.reverse_limit:
             raw_vx = -self.reverse_limit
