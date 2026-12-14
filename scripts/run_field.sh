@@ -37,7 +37,9 @@ if [[ "${RECORD_SEGMENT_S:-0}" != "0" ]]; then
   # The Pi has no clock battery: date is wrong without network, so number the flights instead.
   N=$(( $(cat "$LOG_DIR/.counter" 2>/dev/null || echo 0) + 1 ))
   echo "$N" > "$LOG_DIR/.counter"
-  ARGS+=(--record "$LOG_DIR/flight_$(printf %04d "$N").mp4" --record-segment-s "$RECORD_SEGMENT_S")
+  FLIGHT="flight_$(printf %04d "$N")"
+  # the run CSV (logs/runs/) carries the same flight number as the videos
+  ARGS+=(--record "$LOG_DIR/$FLIGHT.mp4" --record-segment-s "$RECORD_SEGMENT_S" --run-log-name "$FLIGHT")
 fi
 
 # shellcheck disable=SC2206

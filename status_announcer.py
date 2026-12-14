@@ -7,8 +7,9 @@ only when something changes:
     TRK READY 29fps hailo          once, after start-up
     TRK LOCKED #7 person           new lock (RC CH7, tap, keyboard)
     TRK LOST #7 searching          locked target out of sight for lost_after_s
-    TRK REACQUIRED #7              seen again after a LOST message
-    TRK REID #7->#12               re-ID moved the lock to a new track id
+    TRK REACQUIRED #7              seen again after a LOST message (also when re-ID found the
+                                   target under a new track id: #7 stays the target's number)
+    TRK REID #7->#12               only when no target number is passed: re-ID moved the lock
     TRK RELEASED                   lock released (CH8, timeout, pilot)
     TRK VIDEO LOST / TRK VIDEO OK  camera frames stopped / resumed
 
@@ -51,45 +52,52 @@ class StatusAnnouncer:
             self._ready_sent = True
             self._emit(f"TRK READY {fps:.0f}fps {backend}", INFO, 'ready')
 
-    def update(self, locked_id, visible: bool, cls_name: str = "", video_ok: bool = True):
+    def update(self, locked_id, visible: bool, cls_name: str = "", video_ok: bool = True,
+               target_no=None):
+        """locked_id: the track followed now. target_no: the number the pilot locked (tracker_state
+        keeps it through re-ID). With target_no, messages name the target, not the track, and a
+        re-ID move is not announced: for the pilot it is the same target. Without it (None), the
+        track id is used and every re-ID is announced, as before."""
         now = self._clock()
         self._video(video_ok, now)
-        if not video_ok and locked_id is not None and locked_id == self._locked:
+        tag = target_no if target_no is not None else locked_id
+        if not video_ok and locked_id is not None and tag == self._locked:
             self._flush(now)              # no frames: VIDEO LOST says it; don't also call the target lost
             return
         if locked_id is None:
             if self._locked is not None:
                 self._locked, self._lost_reported, self._unseen_since = None, False, None
                 self._emit("TRK RELEASED", NOTICE, 'lock')
-        elif self._locked is None:
-            self._locked, self._lost_reported = locked_id, False
+        elif self._locked is None or (target_no is not None and tag != self._locked):
+            # new lock (or the pilot locked a different target without releasing)
+            self._locked, self._lost_reported = tag, False
             self._unseen_since = None if visible else now
-            self._emit(f"TRK LOCKED #{locked_id} {cls_name}".strip(), NOTICE, 'lock')
+            self._emit(f"TRK LOCKED #{tag} {cls_name}".strip(), NOTICE, 'lock')
         else:
-            if locked_id != self._locked:
-                old, self._locked = self._locked, locked_id
+            if tag != self._locked:       # only without target_no: re-ID changed the track id
+                old, self._locked = self._locked, tag
                 if self._lost_reported:
                     self._lost_reported = False
-                    self._emit(f"TRK REACQUIRED #{locked_id} (was #{old})", NOTICE, 'lock')
+                    self._emit(f"TRK REACQUIRED #{tag} (was #{old})", NOTICE, 'lock')
                 else:
-                    self._emit(f"TRK REID #{old}->#{locked_id}", NOTICE, 'lock')
+                    self._emit(f"TRK REID #{old}->#{tag}", NOTICE, 'lock')
             if visible:
                 self._unseen_since = None
                 if self._lost_reported:
                     self._lost_reported = False
-                    if self._pending.get('lock', ('',))[0].startswith(f"TRK LOST #{locked_id} "):
+                    if self._pending.get('lock', ('',))[0].startswith(f"TRK LOST #{tag} "):
                         del self._pending['lock']     # recovered before LOST went out: say nothing
                     else:
-                        self._emit(f"TRK REACQUIRED #{locked_id}", NOTICE, 'lock')
+                        self._emit(f"TRK REACQUIRED #{tag}", NOTICE, 'lock')
             else:
                 if self._unseen_since is None:
                     self._unseen_since = now
                 if not self._lost_reported and now - self._unseen_since >= self.lost_after_s:
                     self._lost_reported = True
-                    if self._pending.get('lock', ('',))[0] == f"TRK REACQUIRED #{locked_id}":
+                    if self._pending.get('lock', ('',))[0] == f"TRK REACQUIRED #{tag}":
                         del self._pending['lock']     # back before REACQUIRED went out: still lost, say nothing
                     else:
-                        self._emit(f"TRK LOST #{locked_id} searching", WARNING, 'lock')
+                        self._emit(f"TRK LOST #{tag} searching", WARNING, 'lock')
         self._flush(now)
 
     # -- internals ----------------------------------------------------------------
