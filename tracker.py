@@ -49,7 +49,7 @@ from gcs_server      import GCSServer
 from mouse_lock      import MouseLocker
 from safety          import (SafetySupervisor, HOVER, RELEASE_CONTROL, RTL, limit_vertical,
                             ground_distance_m, leash_limit_vx, adopt_airborne)
-from run_logger      import RunLogger
+from run_logger      import RunLogger, utc_text
 from demo_control    import CommandChannel, VideoRecorder, pick_target
 from status_announcer import StatusAnnouncer
 
@@ -256,7 +256,8 @@ def draw_tracks(frame: np.ndarray,
                 locked_id,
                 class_colors: dict,
                 target_classes: dict,
-                reid_warn: float = 0.60) -> tuple:
+                reid_warn: float = 0.60,
+                target_no=None) -> tuple:
     """
     Draw bounding boxes, labels, and lock indicator.
     Returns (annotated_frame, locked_box_or_None).
@@ -303,16 +304,20 @@ def draw_tracks(frame: np.ndarray,
 
         # Re-ID confidence warning
         reid_warn_txt = " [RE-ID?]" if (is_lock and conf < reid_warn) else ""
-        label = (f"{'[LOCK] ' if is_lock else ''}"
-                 f"ID:{tid} {cls_name} {conf:.2f}{reid_warn_txt}")
+        lock_tag = ""
+        if is_lock:
+            lock_tag = "[LOCK] " if target_no in (None, tid) else f"[LOCK T{target_no}] "
+        label = f"{lock_tag}ID:{tid} {cls_name} {conf:.2f}{reid_warn_txt}"
 
         lbl_w, lbl_h = cv2.getTextSize(
             label, cv2.FONT_HERSHEY_SIMPLEX, 0.48, 1)[0]
+        lx = max(0, min(x1, fw - lbl_w - 4))      # keep the label inside the frame (right edge)
+        ly = max(y1, lbl_h + 6)                   # ... and below the top edge
         cv2.rectangle(frame,
-                      (x1, y1 - lbl_h - 6),
-                      (x1 + lbl_w + 4, y1),
+                      (lx, ly - lbl_h - 6),
+                      (lx + lbl_w + 4, ly),
                       draw_col, -1)
-        cv2.putText(frame, label, (x1 + 2, y1 - 4),
+        cv2.putText(frame, label, (lx + 2, ly - 4),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.48,
                     (0, 0, 0), 1, cv2.LINE_AA)
 
@@ -372,7 +377,7 @@ def draw_hud(frame: np.ndarray,
     lines = [
         f"FPS    : {fps:.1f}",
         f"Tracks : {len(tracks)}",
-        f"Lock   : {state.locked_id if state.locked_id is not None else 'NONE'}",
+        f"Lock   : {state.lock_label()}",
         f"ALT    : {telem.get('alt', 0.0):.1f}m",
         f"HDG    : {telem.get('heading', 0)}deg",
         f"MODE   : {mode_str}",
@@ -488,6 +493,9 @@ def build_parser(cfg: dict, pre=None) -> argparse.ArgumentParser:
                              'Off unless given.')
     parser.add_argument('--record', default=None, metavar='PATH',
                         help='Write the annotated video to this file. Off unless given.')
+    parser.add_argument('--run-log-name', default=None, metavar='NAME',
+                        help='Name the run CSV logs/runs/NAME.csv (the field launcher passes the flight '
+                             'number, e.g. flight_0060) instead of run_<Pi clock>.csv')
     parser.add_argument('--record-segment-s', type=float, default=0.0, metavar='S',
                         help='Split --record into S-second files (field: survives the battery being '
                              'unplugged). 0 = one file (default).')
@@ -644,7 +652,8 @@ def main():
     reid_note      = ""
 
     run_cfg = cfg.get('run_log', {})
-    run_log = RunLogger(run_cfg.get('dir', 'logs/runs'), run_cfg.get('enabled', True))
+    run_log = RunLogger(run_cfg.get('dir', 'logs/runs'), run_cfg.get('enabled', True),
+                        name=args.run_log_name)
     if run_log.path:
         log.info("Run log: %s", run_log.path)
     cmd_ch = CommandChannel(args.cmd_file) if args.cmd_file else None
@@ -898,8 +907,7 @@ def main():
                     cand = reid.propose(frame, sure, now)
                     if cand is not None:
                         log.info("[REID] re-locked: %s", reid.last_event)
-                        state.locked_id = int(cand[4])
-                        state.lost_frames[state.locked_id] = 0
+                        state.relock(int(cand[4]))
                         class_vote.rekey(state.locked_id)
                         reid_note = "relocked"
                         lt = cand
@@ -934,12 +942,14 @@ def main():
                 if frame_n == 60:
                     announcer.ready(fps, backend)
                 announcer.update(state.locked_id, locked_box is not None,
-                                 target_classes.get(locked_cls, '') if locked_cls is not None else '')
+                                 target_classes.get(locked_cls, '') if locked_cls is not None else '',
+                                 target_no=state.target_no)
 
             # ---- draw ------------------------------------------------------
             frame, drawn_box = draw_tracks(frame, tracks, state.locked_id,
                                            class_colors, target_classes,
-                                           cfg['tracking'].get('reid_warn_threshold', 0.60))
+                                           cfg['tracking'].get('reid_warn_threshold', 0.60),
+                                           target_no=state.target_no)
             frame = draw_hud(frame, state, tracks, drawn_box, fps, pid,
                              rc_filter, args.no_fly, cfg)
 
@@ -954,6 +964,8 @@ def main():
                 battery=round(telem.get('battery', 0.0), 2),
                 tracks=len(tracks),
                 locked_id=state.locked_id if state.locked_id is not None else "",
+                target_no=state.target_no if state.target_no is not None else "",
+                utc=utc_text(telem.get('utc_s')),
                 target_visible=int(locked_box is not None),
                 lost_frames=state.lost_frames.get(state.locked_id, 0) if state.locked_id is not None else "",
                 err_x=dbg.get('error_x', ""), err_y=dbg.get('error_y', ""),

@@ -475,4 +475,4 @@ def test_connect_requests_every_message_the_tracker_reads(monkeypatch):
     assert b._connect_impl()
     asked = {c.args[4] for c in master.mav.command_long_send.call_args_list
              if c.args[2] == mavutil.mavlink.MAV_CMD_SET_MESSAGE_INTERVAL}
-    assert {1, 24, 30, 33, 65} <= asked     # SYS_STATUS, GPS_RAW_INT, ATTITUDE, GLOBAL_POSITION_INT, RC_CHANNELS
+    assert {1, 2, 24, 30, 33, 65} <= asked  # SYS_STATUS, SYSTEM_TIME, GPS_RAW_INT, ATTITUDE, GLOBAL_POSITION_INT, RC_CHANNELS

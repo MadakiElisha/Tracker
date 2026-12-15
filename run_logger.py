@@ -10,6 +10,27 @@ import time
 from pathlib import Path
 from typing import Optional
 
+MIN_GPS_EPOCH_S = 1.6e9          # 2020-09: anything earlier is "no GPS time yet"
+
+
+def utc_text(utc_s) -> str:
+    """GPS time from the FC as '2026-12-14T13:05:07Z'; '' when there is none yet."""
+    if not utc_s or utc_s < MIN_GPS_EPOCH_S:
+        return ""
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(utc_s))
+
+
+def log_path(directory, name: Optional[str] = None, now=time.localtime) -> Path:
+    """logs/runs/<name>.csv (field runs: the flight number, like the videos), else the Pi-clock
+    name run_YYYYMMDD_HHMMSS.csv. An existing file is never overwritten: _2, _3 ... is added."""
+    base = name if name else time.strftime("run_%Y%m%d_%H%M%S", now())
+    p = Path(directory) / f"{base}.csv"
+    n = 2
+    while p.exists():
+        p = Path(directory) / f"{base}_{n}.csv"
+        n += 1
+    return p
+
 FIELDS = [
     "t", "frame", "fps", "airborne", "mode", "alt", "battery",
     "tracks", "locked_id", "target_visible", "lost_frames",
@@ -18,13 +39,14 @@ FIELDS = [
     "safety_action", "safety_reason", "errors",
     "gs", "v_fwd", "tilt_deg", "det_ms", "reid",
     "t_read", "tilt_now_deg", "seg",
-    "cpu_temp_c", "throttled", "dist_home",   # Pi health (pi_health.py) and leash distance (m)    # frame-read time (s) and the UNSYNCED latest lean: input of scripts/calibrate_sync.py      # ground speed, forward speed, lean, detector ms, re-ID state
+    "cpu_temp_c", "throttled", "dist_home",
+    "target_no", "utc",       # target number (kept through re-ID); GPS time from the FC, UTC ('' before a fix)   # Pi health (pi_health.py) and leash distance (m)    # frame-read time (s) and the UNSYNCED latest lean: input of scripts/calibrate_sync.py      # ground speed, forward speed, lean, detector ms, re-ID state
 ]
 
 
 class RunLogger:
     def __init__(self, directory: str, enabled: bool = True,
-                 clock=time.time, flush_every: int = 10):
+                 clock=time.time, flush_every: int = 10, name: Optional[str] = None):
         self.enabled = enabled
         self._clock = clock
         self._n = 0
@@ -35,7 +57,7 @@ class RunLogger:
         self._t0 = None
         if enabled:
             Path(directory).mkdir(parents=True, exist_ok=True)
-            self.path = Path(directory) / time.strftime("run_%Y%m%d_%H%M%S.csv")
+            self.path = log_path(directory, name)
             self._fh = open(self.path, "w", newline="")
             self._w = csv.DictWriter(self._fh, fieldnames=FIELDS)
             self._w.writeheader()

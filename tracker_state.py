@@ -96,6 +96,7 @@ class TelemetryState:
     vx:       float = 0.0
     vy:       float = 0.0
     vz:       float = 0.0
+    utc_s:    Optional[float] = None      # GPS time from the FC (SYSTEM_TIME), None before a fix
 
     _lock: threading.Lock = field(
         default_factory=threading.Lock, repr=False)
@@ -119,6 +120,7 @@ class TelemetryState:
                 'vx':       self.vx,
                 'vy':       self.vy,
                 'vz':       self.vz,
+                'utc_s':    self.utc_s,
             }
 
 
@@ -141,6 +143,9 @@ class TrackerState:
     def __init__(self):
         # ── Target lock ───────────────────────────────────────
         self.locked_id:    Optional[int]  = None
+        # Target number: the track id the pilot locked. Re-ID moves locked_id to the target's new
+        # track id but keeps target_no, so the HUD and TRK messages show one number per target.
+        self.target_no:    Optional[int]  = None
         self.lost_frames:  dict           = defaultdict(int)
         self.last_boxes:   dict           = {}
 
@@ -169,9 +174,22 @@ class TrackerState:
                     source: str, pid=None):
         """Lock onto a track ID and reset the PID."""
         self.locked_id = track_id
+        self.target_no = track_id
         if pid is not None:
             pid.reset()
         log.info("[%s] Locked → ID:%d (%s)", source, track_id, cls_name)
+
+    def relock(self, track_id: int):
+        """Re-ID found the same target under a new track id: follow it, keep the target number."""
+        self.locked_id = track_id
+        self.lost_frames[track_id] = 0
+
+    def lock_label(self) -> str:
+        """'T45' while the target keeps its first track id, 'T45 (839)' after re-ID; 'NONE'."""
+        if self.locked_id is None:
+            return "NONE"
+        t = self.target_no if self.target_no is not None else self.locked_id
+        return f"T{t}" if t == self.locked_id else f"T{t} ({self.locked_id})"
 
     def release_lock(self, source: str, pid=None):
         """Release the current lock."""
@@ -179,6 +197,7 @@ class TrackerState:
             log.info("[%s] Released lock (was ID:%d)",
                      source, self.locked_id)
         self.locked_id = None
+        self.target_no = None
         self.cmd.zero()
         if pid is not None:
             pid.reset()

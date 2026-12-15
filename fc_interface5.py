@@ -311,6 +311,7 @@ class ArduPilotBackend(FCBackend):
         # Battery and satellites too, so the tracker never depends on the FC's stream-rate parameters
         self._send_command(mavutil.mavlink.MAV_CMD_SET_MESSAGE_INTERVAL, 1, int(1e6 / 2))      # SYS_STATUS
         self._send_command(mavutil.mavlink.MAV_CMD_SET_MESSAGE_INTERVAL, 24, int(1e6 / 2))     # GPS_RAW_INT
+        self._send_command(mavutil.mavlink.MAV_CMD_SET_MESSAGE_INTERVAL, 2, int(1e6 / 1))      # SYSTEM_TIME (GPS clock)
         ack = self.master.recv_match(type='COMMAND_ACK', blocking=True, timeout=3.0)
         if ack is None:
             log.warning("No COMMAND_ACK for RC_CHANNELS interval request; RC stream may be inactive.")
@@ -321,7 +322,7 @@ class ArduPilotBackend(FCBackend):
         self._telem = {"armed": False, "mode": "UNKNOWN", "alt": 0.0,
                        "heading": 0, "vx": 0.0, "vy": 0.0, "vz": 0.0,
                        "battery": 0.0, "gps_sats": 0, "tilt_rad": 0.0,
-                       "lat": None, "lon": None}
+                       "lat": None, "lon": None, "utc_s": None}
         self._telem_lock = threading.Lock()
         self.history = TelemetryHistory()
         self._last_rx = time.monotonic()
@@ -378,7 +379,7 @@ class ArduPilotBackend(FCBackend):
             try:
                 msg = self.master.recv_match(
                     type=['HEARTBEAT', 'GLOBAL_POSITION_INT', 'SYS_STATUS',
-                          'GPS_RAW_INT', 'RC_CHANNELS', 'ATTITUDE'],
+                          'GPS_RAW_INT', 'RC_CHANNELS', 'ATTITUDE', 'SYSTEM_TIME'],
                     blocking=True, timeout=0.1)
                 if msg is None:
                     if not silent_warned and time.monotonic() - self._last_rx > 3.0:
@@ -422,6 +423,15 @@ class ArduPilotBackend(FCBackend):
                 elif t == 'GPS_RAW_INT':
                     with self._telem_lock:
                         self._telem["gps_sats"] = msg.satellites_visible
+                elif t == 'SYSTEM_TIME':
+                    utc_s = msg.time_unix_usec / 1e6
+                    if utc_s >= 1.6e9:                  # 0 until the GPS has given the FC a time
+                        with self._telem_lock:
+                            first = self._telem.get("utc_s") is None
+                            self._telem["utc_s"] = utc_s
+                        if first:
+                            log.info("FC GPS time: %s UTC (the Pi clock may differ: no clock battery)",
+                                     time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(utc_s)))
                 elif t == 'RC_CHANNELS':
                     self._handle_rc(msg)
             except Exception as e:

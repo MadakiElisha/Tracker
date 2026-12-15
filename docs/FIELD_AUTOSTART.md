@@ -68,9 +68,14 @@ Without `field.env`, or after `remove`, the Pi behaves exactly as before this fe
 
 ## After a flight
 
+Each flight's files share its number: the videos are `logs/field/flight_0061_000.mp4`, `_001` ...
+and the run CSV is `logs/runs/flight_0061.csv`. (The Pi has no clock battery, so its date is
+wrong in the field; numbers don't depend on it. The CSV's `utc` column has the real time from
+the GPS once it has a fix.) For flight 61:
+
 ```bash
 # on the PC (Pi on the hotspot or Ethernet)
-scp -r <user>@<pi>:~/Tracker/logs/field ./field_logs
-scp <user>@<pi>:~/Tracker/logs/runs/*.csv ./field_logs/
+scp 'trackerpi@<pi>:Tracker/logs/field/flight_0061_*.mp4' 'trackerpi@<pi>:Tracker/logs/runs/flight_0061*.csv' .
 ```
-Send the newest `run_*.csv`, the flight's `.mp4` pieces and the FC's `.bin` log to Claude.
+Send the CSV, the `.mp4` pieces and the FC's `.bin` log to Claude. Runs from before this
+change are still named `run_<Pi clock>.csv`.
